@@ -788,3 +788,33 @@ export async function getBusinessNotifications(): Promise<BusinessNotificationIt
 export async function markBusinessNotificationRead(id: string): Promise<void> {
   await apiClient.post(`/business/notifications/${id}/read/`);
 }
+
+/* ---------------- Self-Service Password Reset ---------------- */
+
+export async function requestPasswordReset(email: string): Promise<{ detail: string }> {
+  const res = await apiClient.post<{ detail: string }>("/auth/password/forgot/", { email });
+  return res.data;
+}
+
+export async function verifyPasswordResetToken(
+  token: string,
+): Promise<{ valid: boolean; detail: string }> {
+  const res = await apiClient.post<{ valid: boolean; detail: string }>(
+    "/auth/password/reset/verify/",
+    { token },
+  );
+  return res.data;
+}
+
+export async function confirmPasswordReset(
+  token: string,
+  newPassword: string,
+  confirmPassword?: string,
+): Promise<{ detail: string }> {
+  const res = await apiClient.post<{ detail: string }>("/auth/password/reset/", {
+    token,
+    new_password: newPassword,
+    ...(confirmPassword !== undefined ? { confirm_password: confirmPassword } : {}),
+  });
+  return res.data;
+}

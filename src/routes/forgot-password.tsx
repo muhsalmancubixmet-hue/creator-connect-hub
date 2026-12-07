@@ -1,0 +1,113 @@
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, CheckCircle2, Mail, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { requestPasswordReset } from "@/lib/business-api";
+
+export const Route = createFileRoute("/forgot-password")({
+  component: BusinessForgotPasswordPage,
+});
+
+function BusinessForgotPasswordPage() {
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = email.trim();
+    if (!clean.includes("@")) {
+      toast.error("Please enter a valid business email address.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await requestPasswordReset(clean);
+      setSubmitted(true);
+      toast.success(res.detail || "Check your email for a password reset link.");
+    } catch (err: any) {
+      const msg = err.response?.data?.detail || "Too many requests. Please wait a minute and try again.";
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
+      <div className="w-full max-w-md">
+        <div className="text-center">
+          <div className="inline-flex size-12 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-soft">
+            <Sparkles className="size-6" />
+          </div>
+          <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-foreground">
+            Reset Business Password
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {submitted
+              ? "If an active account matches that email, a single-use reset link is on the way."
+              : "Enter your workspace email and we will send a 15-minute reset link."}
+          </p>
+        </div>
+
+        <div className="card-elevated mt-6 p-6 sm:p-8">
+          {submitted ? (
+            <div className="space-y-4 text-center">
+              <div className="mx-auto grid size-12 place-items-center rounded-full bg-primary/10 text-primary">
+                <CheckCircle2 className="size-6" />
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Please check <strong>{email}</strong> (and spam folder) for a single-use password reset link valid for 15 minutes.
+              </p>
+              <div className="flex flex-col gap-2 pt-2">
+                <Button variant="outline" onClick={() => setSubmitted(false)}>
+                  Try another email
+                </Button>
+                <Button asChild>
+                  <Link to="/login">Back to Sign In</Link>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <Label htmlFor="reset-email" className="text-xs font-medium">
+                  Official Business Email
+                </Label>
+                <div className="relative mt-1">
+                  <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="reset-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@company.com"
+                    className="rounded-xl pl-9"
+                  />
+                </div>
+              </div>
+
+              <Button type="submit" disabled={loading} className="w-full rounded-xl" size="lg">
+                {loading ? "Sending link..." : "Send Reset Link"}
+              </Button>
+
+              <div className="pt-2 text-center">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  <ArrowLeft className="size-3.5" /> Back to Sign In
+                </Link>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
