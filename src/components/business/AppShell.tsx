@@ -59,6 +59,7 @@ import { useAuth } from "@/lib/auth-context";
 import {
   getBusinessInquiriesUnreadCount,
   getBusinessNotifications,
+  openMarketplaceWithSSO,
   type BusinessNotificationItem,
 } from "@/lib/business-api";
 
@@ -268,6 +269,9 @@ function ProfileMenu() {
           <Link to="/subscription">
             <CreditCard className="size-4" /> Subscription
           </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void openMarketplaceWithSSO("/")}>
+          <Compass className="size-4" /> Open Public Marketplace
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

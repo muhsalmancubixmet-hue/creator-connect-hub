@@ -23,6 +23,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SsoCallbackRouteImport } from './routes/sso-callback'
 import { Route as SubscriptionRouteImport } from './routes/subscription'
 import { Route as CampaignsIndexRouteImport } from './routes/campaigns.index'
 import { Route as CampaignsCampaignIdRouteImport } from './routes/campaigns.$campaignId'
@@ -103,6 +104,11 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SsoCallbackRoute = SsoCallbackRouteImport.update({
+  id: '/sso-callback',
+  path: '/sso-callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubscriptionRoute = SubscriptionRouteImport.update({
   id: '/subscription',
   path: '/subscription',
@@ -165,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/saved-searches': typeof SavedSearchesRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscription': typeof SubscriptionRoute
   '/campaigns/$campaignId': typeof CampaignsCampaignIdRoute
   '/creators/$creatorId': typeof CreatorsCreatorIdRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/saved-searches': typeof SavedSearchesRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscription': typeof SubscriptionRoute
   '/campaigns/$campaignId': typeof CampaignsCampaignIdRoute
   '/creators/$creatorId': typeof CreatorsCreatorIdRoute
@@ -216,6 +224,7 @@ export interface FileRoutesById {
   '/saved-searches': typeof SavedSearchesRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscription': typeof SubscriptionRoute
   '/campaigns/$campaignId': typeof CampaignsCampaignIdRoute
   '/creators/$creatorId': typeof CreatorsCreatorIdRoute
@@ -243,6 +252,7 @@ export interface FileRouteTypes {
     | '/saved-searches'
     | '/settings'
     | '/signup'
+    | '/sso-callback'
     | '/subscription'
     | '/campaigns/$campaignId'
     | '/creators/$creatorId'
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/saved-searches'
     | '/settings'
     | '/signup'
+    | '/sso-callback'
     | '/subscription'
     | '/campaigns/$campaignId'
     | '/creators/$creatorId'
@@ -293,6 +304,7 @@ export interface FileRouteTypes {
     | '/saved-searches'
     | '/settings'
     | '/signup'
+    | '/sso-callback'
     | '/subscription'
     | '/campaigns/$campaignId'
     | '/creators/$creatorId'
@@ -319,6 +331,7 @@ export interface RootRouteChildren {
   SavedSearchesRoute: typeof SavedSearchesRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
+  SsoCallbackRoute: typeof SsoCallbackRoute
   SubscriptionRoute: typeof SubscriptionRoute
   CampaignsCampaignIdRoute: typeof CampaignsCampaignIdRoute
   CreatorsCreatorIdRoute: typeof CreatorsCreatorIdRoute
@@ -430,6 +443,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sso-callback': {
+      id: '/sso-callback'
+      path: '/sso-callback'
+      fullPath: '/sso-callback'
+      preLoaderRoute: typeof SsoCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/subscription': {
       id: '/subscription'
       path: '/subscription'
@@ -511,6 +531,7 @@ const rootRouteChildren: RootRouteChildren = {
   SavedSearchesRoute: SavedSearchesRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
+  SsoCallbackRoute: SsoCallbackRoute,
   SubscriptionRoute: SubscriptionRoute,
   CampaignsCampaignIdRoute: CampaignsCampaignIdRoute,
   CreatorsCreatorIdRoute: CreatorsCreatorIdRoute,

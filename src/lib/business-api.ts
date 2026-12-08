@@ -818,3 +818,27 @@ export async function confirmPasswordReset(
   });
   return res.data;
 }
+
+/* ---------------- Cross-Portal SSO Launch ---------------- */
+
+export async function openMarketplaceWithSSO(nextPath = "/"): Promise<void> {
+  const marketplaceBase = (
+    ((import.meta as any).env?.VITE_SITE_URL as string | undefined) ||
+    ((import.meta as any).env?.VITE_MARKETPLACE_URL as string | undefined) ||
+    "http://localhost:8082"
+  ).replace(/\/+$/, "");
+  const cleanNext = nextPath.startsWith("/") ? nextPath : "/";
+  try {
+    const res = await apiClient.post<{ code: string }>("/auth/sso/ticket/", {
+      target_portal: "marketplace",
+      next_path: cleanNext,
+    });
+    window.open(
+      `${marketplaceBase}/sso-callback?code=${encodeURIComponent(res.data.code)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  } catch {
+    window.open(`${marketplaceBase}${cleanNext}`, "_blank", "noopener,noreferrer");
+  }
+}

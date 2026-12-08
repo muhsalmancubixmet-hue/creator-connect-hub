@@ -152,7 +152,13 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+  "/sso-callback",
+];
 
 /** Strict session guard: sends unauthenticated business visitors to /login */
 function useBusinessGuard(isPublic: boolean) {
