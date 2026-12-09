@@ -7,6 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestPasswordReset } from "@/lib/business-api";
 
+const CREATOR_HUB_URL = (
+  ((import.meta as any).env?.VITE_CREATOR_HUB_URL as string | undefined) || "http://localhost:8080"
+).replace(/\/+$/, "");
+
 export const Route = createFileRoute("/forgot-password")({
   component: BusinessForgotPasswordPage,
 });
@@ -30,7 +34,20 @@ function BusinessForgotPasswordPage() {
       setSubmitted(true);
       toast.success(res.detail || "Check your email for a password reset link.");
     } catch (err: any) {
-      const msg = err.response?.data?.detail || "Too many requests. Please wait a minute and try again.";
+      const statusCode = err?.response?.status;
+      const rawDetail = err?.response?.data?.detail;
+      const detailText = Array.isArray(rawDetail)
+        ? String(rawDetail[0] || "")
+        : typeof rawDetail === "string"
+          ? rawDetail
+          : "";
+      const msg =
+        detailText ||
+        (statusCode === 429
+          ? "Too many requests. Please wait a minute and try again."
+          : !err?.response
+            ? "Unable to reach the authentication server. Please retry."
+            : "Unable to send reset link right now. Please try again.");
       toast.error(msg);
     } finally {
       setLoading(false);
@@ -96,13 +113,24 @@ function BusinessForgotPasswordPage() {
                 {loading ? "Sending link..." : "Send Reset Link"}
               </Button>
 
-              <div className="pt-2 text-center">
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-                >
-                  <ArrowLeft className="size-3.5" /> Back to Sign In
-                </Link>
+              <div className="pt-2 text-center space-y-2">
+                <div>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    <ArrowLeft className="size-3.5" /> Back to Sign In
+                  </Link>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Creator account instead?{" "}
+                  <a
+                    href={`${CREATOR_HUB_URL}/forgot-password`}
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    Reset in Creator Hub
+                  </a>
+                </p>
               </div>
             </form>
           )}

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Building2, CheckCircle2, Lock, Mail, Sparkles, User, ArrowRight } from "lucide-react";
+import { AlertCircle, Building2, Lock, Mail, Sparkles, User, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
+
+const CREATOR_HUB_URL = (
+  ((import.meta as any).env?.VITE_CREATOR_HUB_URL as string | undefined) || "http://localhost:8080"
+).replace(/\/+$/, "");
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -19,6 +23,7 @@ function LoginPage() {
 
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [loading, setLoading] = useState(false);
+  const [portalMismatch, setPortalMismatch] = useState<string | null>(null);
 
   // Form states
   const [email, setEmail] = useState("");
@@ -29,6 +34,7 @@ function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPortalMismatch(null);
     setLoading(true);
 
     try {
@@ -49,18 +55,43 @@ function LoginPage() {
       const destination = search?.redirect || "/";
       navigate({ to: destination as any });
     } catch (err: any) {
-      let errorMsg = err.response?.data?.detail || err.response?.data?.message;
+      const data = err?.response?.data;
+      const rawDetail = data?.detail || data?.message;
+      let errorMsg = Array.isArray(rawDetail)
+        ? String(rawDetail[0] || "")
+        : typeof rawDetail === "string"
+          ? rawDetail
+          : "";
+      const rawPortal = data?.account_portal;
+      const accountPortal = Array.isArray(rawPortal)
+        ? String(rawPortal[0] || "")
+        : typeof rawPortal === "string"
+          ? rawPortal
+          : undefined;
 
       // Extract granular field-level validation errors from Django REST framework
-      if (!errorMsg && err.response?.data && typeof err.response.data === "object") {
-        const fieldErrors = Object.entries(err.response.data).map(([field, msgs]) => {
-          const fieldName = field.charAt(0).toUpperCase() + field.slice(1).replace(/_/g, " ");
-          const msgText = Array.isArray(msgs) ? msgs.join(" ") : String(msgs);
-          return `${fieldName}: ${msgText}`;
-        });
+      if (!errorMsg && data && typeof data === "object") {
+        const fieldErrors = Object.entries(data)
+          .filter(([field]) => field !== "code" && field !== "account_portal")
+          .map(([field, msgs]) => {
+            const fieldName = field.charAt(0).toUpperCase() + field.slice(1).replace(/_/g, " ");
+            const msgText = Array.isArray(msgs) ? msgs.join(" ") : String(msgs);
+            return `${fieldName}: ${msgText}`;
+          });
         if (fieldErrors.length > 0) {
           errorMsg = fieldErrors.join(" | ");
         }
+      }
+
+      if (!errorMsg && err?.response?.status === 429) {
+        errorMsg = "Too many attempts. Please wait a minute and try again.";
+      }
+
+      if (
+        accountPortal === "creator" ||
+        errorMsg.toLowerCase().includes("registered as a creator account")
+      ) {
+        setPortalMismatch(errorMsg);
       }
 
       toast.error(errorMsg || "Authentication failed. Please verify credentials.");
@@ -118,6 +149,17 @@ function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {portalMismatch && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs space-y-2.5">
+                <div className="flex items-start gap-2 text-foreground">
+                  <AlertCircle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+                  <p className="leading-relaxed">{portalMismatch}</p>
+                </div>
+                <Button size="sm" variant="outline" className="w-full rounded-xl font-semibold" asChild>
+                  <a href={`${CREATOR_HUB_URL}/login`}>Open Creator Hub</a>
+                </Button>
+              </div>
+            )}
             {mode === "signup" && (
               <>
                 <div>
@@ -238,7 +280,13 @@ function LoginPage() {
         </div>
 
         {/* Footer info */}
-        <p className="mt-6 text-center text-xs text-muted-foreground">
+        <p className="mt-5 text-center text-xs text-muted-foreground">
+          Looking for the Creator Hub?{" "}
+          <a href={`${CREATOR_HUB_URL}/login`} className="font-semibold text-primary hover:underline">
+            Sign in as Creator
+          </a>
+        </p>
+        <p className="mt-3 text-center text-xs text-muted-foreground">
           Protected by enterprise JWT authentication. Need assistance? Contact{" "}
           <a href="mailto:support@influencers.com" className="text-primary underline">
             support@influencers.com
