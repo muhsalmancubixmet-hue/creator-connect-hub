@@ -248,7 +248,7 @@ function NotificationsBell() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[calc(100vw-2rem)] sm:w-[360px] rounded-2xl p-0">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
           <p className="font-display text-sm font-semibold">Notifications</p>
           <div className="flex items-center gap-3">
             {unread > 0 && (
@@ -384,7 +384,7 @@ function Header() {
   const navigate = useNavigate();
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-xl lg:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-1.5 border-b border-border bg-background/85 px-2.5 backdrop-blur-xl sm:gap-3 sm:px-4 lg:px-6">
       <Sheet open={navOpen} onOpenChange={setNavOpen}>
         <SheetTrigger asChild>
           <Button
@@ -413,7 +413,7 @@ function Header() {
       <Link
         to="/"
         aria-label="Influencers.com Business Suite Home"
-        className="lg:hidden"
+        className="hidden sm:block lg:hidden"
       >
         <span className="grid size-9 place-items-center rounded-xl gradient-primary text-primary-foreground">
           <Sparkles className="size-4.5" />
@@ -440,7 +440,7 @@ function Header() {
         />
       </form>
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
         <Button
           variant="ghost"
           size="icon"
@@ -493,7 +493,7 @@ function Header() {
               </p>
             </div>
           </div>
-          <DialogFooter className="flex flex-row justify-between sm:justify-between">
+          <DialogFooter className="flex flex-row flex-wrap justify-between gap-2 sm:justify-between">
             <Button asChild variant="outline" className="rounded-xl">
               <a href="mailto:support@influencers.com?subject=Business%20Suite%20Support">
                 <Mail className="size-4" /> Email Support
@@ -531,7 +531,7 @@ function BottomNav() {
               )}
             >
               <Icon className="size-5" />
-              {item.label}
+              <span className="max-w-full truncate px-0.5">{item.label}</span>
             </Link>
           );
         })}
@@ -546,7 +546,7 @@ function CurrencySwitcher() {
     <Select value={currency} onValueChange={(v) => setDisplayCurrency(v as CurrencyCode)}>
       <SelectTrigger
         aria-label="Display currency"
-        className="h-9 w-[76px] rounded-xl text-xs font-medium"
+        className="h-9 w-[66px] rounded-xl text-xs font-medium sm:w-[76px]"
       >
         <SelectValue>{currency}</SelectValue>
       </SelectTrigger>
@@ -589,8 +589,8 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight lg:text-[28px]">
+      <div className="min-w-0">
+        <h1 className="font-display text-2xl font-semibold tracking-tight break-words lg:text-[28px]">
           {title}
         </h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}

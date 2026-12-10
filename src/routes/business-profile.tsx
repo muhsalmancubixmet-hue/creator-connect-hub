@@ -235,8 +235,8 @@ function BusinessProfile() {
       >
         <div className="card-elevated p-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2 flex items-center gap-4">
-              <Avatar className="size-20 rounded-2xl shadow-soft">
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-4">
+              <Avatar className="size-20 shrink-0 rounded-2xl shadow-soft">
                 <AvatarImage
                   src={form.logo}
                   alt={form.name || "Business logo"}
@@ -397,7 +397,7 @@ function BusinessProfile() {
         </div>
 
         <div className="card-elevated overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border px-5 py-3 text-sm font-medium text-muted-foreground">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3 text-sm font-medium text-muted-foreground">
             <span>Public business profile preview</span>
             {business?.verification_status && (
               <Badge variant="secondary" className="rounded-full text-[11px]">

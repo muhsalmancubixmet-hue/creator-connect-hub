@@ -393,7 +393,7 @@ function Subscription() {
       )}
 
       <p className="mt-6 inline-flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground w-full">
-        <ShieldCheck className="size-4 text-primary" /> Secured by Razorpay.
+        <ShieldCheck className="size-4 shrink-0 text-primary" /> Secured by Razorpay.
       </p>
 
       <Dialog open={salesOpen} onOpenChange={setSalesOpen}>
@@ -406,23 +406,23 @@ function Subscription() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2 text-sm">
-            <div className="flex items-center justify-between rounded-xl border border-border p-3">
-              <div>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <div className="min-w-0">
                 <p className="font-medium">Enterprise Sales</p>
                 <p className="text-xs text-muted-foreground">sales@influencers.com</p>
               </div>
-              <Button asChild size="sm" variant="outline" className="rounded-xl">
+              <Button asChild size="sm" variant="outline" className="shrink-0 rounded-xl">
                 <a href="mailto:sales@influencers.com?subject=Business%20Suite%20Enterprise%20Plan">
                   <Mail className="size-3.5" /> Email
                 </a>
               </Button>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-border p-3">
-              <div>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <div className="min-w-0">
                 <p className="font-medium">Billing Support</p>
                 <p className="text-xs text-muted-foreground">support@influencers.com</p>
               </div>
-              <Button asChild size="sm" variant="outline" className="rounded-xl">
+              <Button asChild size="sm" variant="outline" className="shrink-0 rounded-xl">
                 <a href="mailto:support@influencers.com?subject=Billing%20Support">
                   <Mail className="size-3.5" /> Email
                 </a>

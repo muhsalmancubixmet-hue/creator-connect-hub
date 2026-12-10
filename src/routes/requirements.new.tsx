@@ -209,7 +209,7 @@ function NewRequirement() {
       />
 
       <form onSubmit={handlePublish} noValidate className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Section title="Basic information">
             <div className="sm:col-span-2">
               <Label htmlFor="title">Requirement title</Label>
@@ -403,7 +403,7 @@ function NewRequirement() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="minBudget">Min budget ({form.currency})</Label>
                 <Input
@@ -436,7 +436,7 @@ function NewRequirement() {
                 </p>
               )}
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="start">Start date</Label>
                 <Input
@@ -490,7 +490,7 @@ function NewRequirement() {
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <div className="card-elevated sticky top-24 overflow-hidden">
             <div className="flex items-center gap-2 border-b border-border px-5 py-3 text-sm font-medium text-muted-foreground">
               <Eye className="size-4" /> Live preview
@@ -529,17 +529,22 @@ function NewRequirement() {
 
               <dl className="mt-4 space-y-2 text-sm">
                 <div className="flex items-center gap-2 text-muted-foreground">
-                  <MapPin className="size-4" /> {form.location || "Worldwide"}
+                  <MapPin className="size-4 shrink-0" />{" "}
+                  <span className="min-w-0 break-words">{form.location || "Worldwide"}</span>
                 </div>
                 <div className="flex items-center gap-2 text-muted-foreground">
-                  <Users className="size-4" /> {form.creatorsNeeded} creators ·{" "}
-                  {formatFollowers(form.minFollowers)}+ followers · {form.minEngagement}%+
-                  engagement
+                  <Users className="size-4 shrink-0" />{" "}
+                  <span className="min-w-0 break-words">
+                    {form.creatorsNeeded} creators · {formatFollowers(form.minFollowers)}+ followers ·{" "}
+                    {form.minEngagement}%+ engagement
+                  </span>
                 </div>
                 {(form.startDate || form.deadline) && (
                   <div className="flex items-center gap-2 text-muted-foreground">
-                    <CalendarDays className="size-4" /> {form.startDate || "Immediate"} →{" "}
-                    {form.deadline || "Open"}
+                    <CalendarDays className="size-4 shrink-0" />{" "}
+                    <span className="min-w-0 break-words">
+                      {form.startDate || "Immediate"} → {form.deadline || "Open"}
+                    </span>
                   </div>
                 )}
               </dl>

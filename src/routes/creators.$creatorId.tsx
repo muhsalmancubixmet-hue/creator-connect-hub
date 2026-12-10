@@ -172,9 +172,9 @@ function CreatorProfile() {
                 alt={creator.name}
                 className="size-28 rounded-3xl border-4 border-card object-cover shadow-lift"
               />
-              <h1 className="mt-4 inline-flex items-center gap-2 font-display text-2xl font-semibold lg:text-3xl">
+              <h1 className="mt-4 inline-flex items-center gap-2 font-display text-2xl font-semibold break-words lg:text-3xl">
                 {creator.name}
-                {creator.verified && <BadgeCheck className="size-6 text-primary" />}
+                {creator.verified && <BadgeCheck className="size-6 shrink-0 text-primary" />}
               </h1>
               <p className="text-sm text-muted-foreground">{creator.handle}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -224,7 +224,11 @@ function CreatorProfile() {
             </div>
 
             <div className="flex shrink-0 flex-wrap gap-2">
-              <Button size="lg" className="rounded-xl" onClick={() => handleOpenCollab()}>
+              <Button
+                size="lg"
+                className="w-full rounded-xl px-5 whitespace-normal text-center sm:w-auto sm:px-8"
+                onClick={() => handleOpenCollab()}
+              >
                 <MessageSquare className="size-4" /> Send Collaboration Request
               </Button>
               <Button
@@ -233,7 +237,7 @@ function CreatorProfile() {
                 variant="outline"
                 aria-pressed={savedShortlist}
                 className={cn(
-                  "rounded-xl",
+                  "w-full rounded-xl sm:w-auto",
                   savedShortlist && "border-primary/40 bg-primary/10 text-primary",
                 )}
                 disabled={savingShortlist}
@@ -448,7 +452,7 @@ function CreatorProfile() {
                     >
                       <Quote className="size-4 text-primary" />
                       <p className="mt-2 text-sm">{t.quote}</p>
-                      <footer className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                      <footer className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         {t.business}
                         <span className="inline-flex items-center gap-0.5 text-amber-500">
                           {Array.from({ length: t.rating }).map((_, i) => (
@@ -476,13 +480,13 @@ function CreatorProfile() {
               {creator.collaborations.map((c: any, idx: number) => (
                 <div
                   key={`${c.brand}-${c.year}-${idx}`}
-                  className="flex items-center justify-between px-5 py-4"
+                  className="flex items-center justify-between gap-3 px-5 py-4"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-medium">{c.brand}</p>
                     <p className="text-xs text-muted-foreground">{c.work}</p>
                   </div>
-                  <span className="text-sm text-muted-foreground">{c.year}</span>
+                  <span className="shrink-0 text-sm text-muted-foreground">{c.year}</span>
                 </div>
               ))}
             </div>
@@ -518,7 +522,7 @@ function CreatorProfile() {
       </div>
 
       <Dialog open={Boolean(lightboxItem)} onOpenChange={(o) => !o && setLightboxItem(null)}>
-        <DialogContent className="max-w-2xl rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <DialogTitle>{lightboxItem?.caption || lightboxItem?.title || "Portfolio item"}</DialogTitle>
             <DialogDescription>

@@ -227,13 +227,13 @@ function RequirementDetail() {
 
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="card-elevated p-6">
-          <div className="flex items-center gap-3">
-            <Avatar className="size-12 rounded-xl">
+          <div className="flex flex-wrap items-center gap-3">
+            <Avatar className="size-12 shrink-0 rounded-xl">
               <AvatarImage src={brandLogo} alt={brandName} className="object-cover" />
               <AvatarFallback className="rounded-xl font-semibold">{brandInitials}</AvatarFallback>
             </Avatar>
-            <div>
-              <p className="font-medium">{brandName}</p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{brandName}</p>
               <p className="text-xs text-muted-foreground">
                 {brandType}
                 {r.location_text ? ` · ${r.location_text}` : ""}
@@ -284,11 +284,11 @@ function RequirementDetail() {
 
           <dl className="mt-5 space-y-2.5 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
-              <MapPin className="size-4" /> {r.location_text || "Worldwide"}
+              <MapPin className="size-4 shrink-0" /> {r.location_text || "Worldwide"}
             </div>
             {(r.min_followers != null || r.min_engagement != null) && (
               <div className="flex items-center gap-2">
-                <Users className="size-4" />
+                <Users className="size-4 shrink-0" />
                 {r.min_followers != null
                   ? `${formatFollowers(r.min_followers)}+ followers`
                   : "Any followers"}
@@ -296,7 +296,7 @@ function RequirementDetail() {
               </div>
             )}
             <div className="flex items-center gap-2">
-              <CalendarDays className="size-4" />{" "}
+              <CalendarDays className="size-4 shrink-0" />{" "}
               {r.start_date || (r.created_at ? r.created_at.split("T")[0] : "Immediate")} →{" "}
               {r.deadline ? r.deadline.split("T")[0] : "Open"}
             </div>
@@ -441,7 +441,7 @@ function RequirementDetail() {
       </AlertDialog>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg rounded-2xl max-h-[90dvh] overflow-y-auto">
           <form onSubmit={handleSaveEdit}>
             <DialogHeader>
               <DialogTitle>Edit Requirement</DialogTitle>
@@ -470,7 +470,7 @@ function RequirementDetail() {
                   className="mt-1 rounded-xl"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="req-min">Min Budget ({currency})</Label>
                   <Input
@@ -494,7 +494,7 @@ function RequirementDetail() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="req-loc">Location</Label>
                   <Input

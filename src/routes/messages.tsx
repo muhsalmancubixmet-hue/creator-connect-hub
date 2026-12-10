@@ -296,7 +296,7 @@ function Messages() {
 
   return (
     <AppShell>
-      <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between lg:mb-5">
         <div>
           <h1 className="font-display text-2xl font-semibold">Messages</h1>
           <p className="text-xs text-muted-foreground">
@@ -325,7 +325,7 @@ function Messages() {
         )}
       </div>
 
-      <div className="card-elevated grid min-h-[420px] h-[calc(100dvh-15rem)] lg:h-[calc(100vh-14rem)] grid-cols-1 overflow-hidden lg:grid-cols-[320px_1fr]">
+      <div className="card-elevated grid h-[calc(100dvh-16rem)] min-h-[360px] grid-cols-1 overflow-hidden lg:h-[calc(100vh-14rem)] lg:grid-cols-[320px_1fr]">
         {/* Left Sidebar: Conversations List */}
         <div
           className={cn(
@@ -438,7 +438,7 @@ function Messages() {
                       <p className="truncate text-[11px] font-medium text-primary">{cv.campaign}</p>
                       <p className="truncate text-xs text-muted-foreground">{cv.message}</p>
                     </div>
-                    <div className="flex flex-col items-end justify-between">
+                    <div className="flex shrink-0 flex-col items-end justify-between">
                       <Badge
                         variant="secondary"
                         className={cn(
@@ -625,7 +625,7 @@ function Messages() {
                 )}
                 <div className="mb-2 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
                   <span className="inline-flex items-center gap-1 font-medium">
-                    <ShieldCheck className="size-3 text-emerald-600" />
+                    <ShieldCheck className="size-3 shrink-0 text-emerald-600" />
                     Escrow Protected Chat · Phone numbers, emails & UPI links are disabled
                   </span>
                 </div>

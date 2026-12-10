@@ -191,7 +191,7 @@ function ShortlistDetail() {
         title={shortlist.name}
         subtitle={shortlist.description || `${entries.length} creators saved in this collection.`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" className="rounded-xl">
               <Link to="/shortlists">
                 <ArrowLeft className="size-4" /> All Shortlists
@@ -229,13 +229,14 @@ function ShortlistDetail() {
 
             return (
               <div key={entry.id} className="card-elevated p-5 transition-shadow hover:shadow-md">
-                <div className="flex flex-col gap-4 sm:flex-row">
-                  <img
-                    src={avatar}
-                    alt={entry.creator_name}
-                    className="size-20 shrink-0 rounded-2xl object-cover shadow-soft border border-border"
-                  />
-                  <div className="min-w-0 flex-1">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-start">
+                    <img
+                      src={avatar}
+                      alt={entry.creator_name}
+                      className="size-20 shrink-0 rounded-2xl object-cover shadow-soft border border-border"
+                    />
+                    <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to="/creators/$creatorId"
@@ -260,7 +261,7 @@ function ShortlistDetail() {
                       ))}
                     </div>
 
-                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <MapPin className="size-3" />
                       <span>{entry.creator_location || "Location not specified"}</span>
                       <span>·</span>
@@ -348,6 +349,7 @@ function ShortlistDetail() {
                         <Pencil className="size-3" /> Add note
                       </button>
                     )}
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">

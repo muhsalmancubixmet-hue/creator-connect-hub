@@ -226,7 +226,7 @@ function Shortlists() {
                 className="card-elevated hover-lift group relative flex flex-col overflow-hidden p-5"
               >
                 <span className={`absolute inset-x-0 top-0 h-1 ${theme.bar}`} />
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <Link
                     to="/shortlists/$shortlistId"
                     params={{ shortlistId: s.id }}
@@ -312,7 +312,7 @@ function Shortlists() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-border text-muted-foreground transition-colors hover:border-primary hover:text-primary hover:bg-primary/5"
+            className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-border px-4 text-center text-muted-foreground transition-colors hover:border-primary hover:text-primary hover:bg-primary/5"
           >
             <FolderPlus className="size-7" />
             <span className="mt-2 text-sm font-semibold">Create a new collection</span>
@@ -325,7 +325,7 @@ function Shortlists() {
 
       {/* Create / Edit Shortlist Dialog */}
       <Dialog open={openCreate} onOpenChange={setOpenCreate}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit Shortlist" : "Create New Shortlist"}</DialogTitle>
             <DialogDescription>
@@ -406,7 +406,7 @@ function Shortlists() {
       </Dialog>
 
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <AlertDialogContent className="rounded-2xl">
+        <AlertDialogContent className="w-[calc(100vw-2rem)] rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete &ldquo;{deleteTarget?.name}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>

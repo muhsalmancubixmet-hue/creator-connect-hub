@@ -512,7 +512,7 @@ function BrandPostsPage() {
                     {entry.invite_status !== "ACCEPTED" && (
                       <Button
                         size="sm"
-                        className="rounded-xl"
+                        className="h-auto min-h-8 rounded-xl py-1.5 text-center whitespace-normal"
                         onClick={() => void handleCollabRespond(entry.post.id, "ACCEPT")}
                       >
                         <Check className="size-4" /> Accept & Mirror on Brand Page
@@ -587,7 +587,7 @@ function BrandPostsPage() {
                       {post.post_type} · {formatPostTimestamp(post.created_at)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1">
                     <a
                       href={`${PUBLIC_SITE_URL}/post/${post.id}`}
                       target="_blank"
@@ -679,7 +679,7 @@ function BrandPostsPage() {
 
       {/* Collab Video / Media Preview Modal */}
       <Dialog open={Boolean(previewEntry)} onOpenChange={(o) => !o && setPreviewEntry(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display text-lg font-bold">
               Preview from @
@@ -732,7 +732,10 @@ function BrandPostsPage() {
           <DialogFooter>
             {previewEntry?.relation_type === "COLLAB_INVITE" &&
               previewEntry.invite_status !== "ACCEPTED" && (
-                <Button onClick={() => void handleCollabRespond(previewEntry.post.id, "ACCEPT")}>
+                <Button
+                  className="h-auto min-h-9 py-1.5 text-center whitespace-normal"
+                  onClick={() => void handleCollabRespond(previewEntry.post.id, "ACCEPT")}
+                >
                   <Check className="size-4" /> Accept & Mirror on Brand Page
                 </Button>
               )}
@@ -744,7 +747,7 @@ function BrandPostsPage() {
       </Dialog>
 
       <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[90dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-bold">
               Create Brand Showcase Post
@@ -872,7 +875,7 @@ function BrandPostsPage() {
 
             {/* Multiple External Platform Links Builder */}
             <div className="space-y-2 rounded-xl border border-border p-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1">
                 <Label htmlFor="platform-link-url" className="text-xs font-semibold">
                   Original Platform / Destination Links (Optional, Multiple Allowed)
                 </Label>
@@ -993,7 +996,7 @@ function BrandPostsPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-border px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5">
               <div>
                 <Label htmlFor="publish-public-switch" className="text-xs font-semibold">
                   Publish to Public Explore Feed

@@ -85,7 +85,7 @@ export function CampaignStatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold",
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold",
         tone,
         className,
       )}
@@ -110,12 +110,12 @@ export function StatCard({
 }) {
   return (
     <div className="card-elevated hover-lift p-5">
-      <div className="flex items-start justify-between">
-        <p className="text-sm text-muted-foreground">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-sm text-muted-foreground">{label}</p>
         {icon && (
           <span
             className={cn(
-              "grid size-9 place-items-center rounded-xl",
+              "grid size-9 shrink-0 place-items-center rounded-xl",
               tone === "primary" && "bg-primary/10 text-primary",
               tone === "accent" && "bg-accent-soft text-accent",
               tone === "warning" && "bg-warning/25 text-warning-foreground",
@@ -125,7 +125,9 @@ export function StatCard({
           </span>
         )}
       </div>
-      <p className="mt-3 font-display text-3xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-3 font-display text-2xl font-semibold tracking-tight break-words sm:text-3xl">
+        {value}
+      </p>
       {change && <p className="mt-1 text-xs text-muted-foreground">{change}</p>}
     </div>
   );

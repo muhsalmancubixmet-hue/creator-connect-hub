@@ -60,7 +60,7 @@ export function RequirementCard({ id, requirement }: { id?: string; requirement?
       params={{ requirementId: r.id }}
       className="card-elevated hover-lift flex flex-col p-5"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <CampaignStatusBadge status={r.status} />
         <span className="text-xs text-muted-foreground">{applications} applications</span>
       </div>
@@ -76,16 +76,18 @@ export function RequirementCard({ id, requirement }: { id?: string; requirement?
         </div>
       )}
       <dl className="mt-4 grid grid-cols-2 gap-3 text-xs text-muted-foreground">
-        <div className="inline-flex items-center gap-1.5">
-          <MapPin className="size-3.5" /> {location}
+        <div className="inline-flex min-w-0 items-center gap-1.5">
+          <MapPin className="size-3.5 shrink-0" /> <span className="truncate">{location}</span>
         </div>
-        <div className="inline-flex items-center gap-1.5">
-          <Users className="size-3.5" /> {creatorsNeeded} creators
+        <div className="inline-flex min-w-0 items-center gap-1.5">
+          <Users className="size-3.5 shrink-0" />{" "}
+          <span className="truncate">{creatorsNeeded} creators</span>
         </div>
-        <div className="inline-flex items-center gap-1.5">
-          <CalendarDays className="size-3.5" /> Due {deadline}
+        <div className="inline-flex min-w-0 items-center gap-1.5">
+          <CalendarDays className="size-3.5 shrink-0" />{" "}
+          <span className="truncate">Due {deadline}</span>
         </div>
-        <div className="font-display font-semibold text-foreground">
+        <div className="min-w-0 truncate font-display font-semibold text-foreground">
           {formatMoney(budget, currency)}
         </div>
       </dl>
@@ -155,7 +157,7 @@ function Requirements() {
 
       <div className="card-elevated mb-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-2xl gradient-accent text-accent-foreground">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl gradient-accent text-accent-foreground">
             <FileText className="size-5" />
           </span>
           <div>
@@ -166,7 +168,7 @@ function Requirements() {
             </p>
           </div>
         </div>
-        <Button asChild variant="outline" className="rounded-xl">
+        <Button asChild variant="outline" className="shrink-0 rounded-xl">
           <Link to="/discover">Invite creators directly</Link>
         </Button>
       </div>

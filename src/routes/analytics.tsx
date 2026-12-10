@@ -256,8 +256,8 @@ function Analytics() {
                   data={categoryData}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={60}
-                  outerRadius={100}
+                  innerRadius="42%"
+                  outerRadius="72%"
                   paddingAngle={3}
                 >
                   {categoryData.map((_, i) => (

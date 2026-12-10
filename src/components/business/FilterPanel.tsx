@@ -401,7 +401,7 @@ export function FilterPanel({
       <Separator />
       <div className="space-y-3">
         <p className="font-display text-sm font-semibold">Verification & availability</p>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <Label htmlFor="verified" className="text-sm font-normal text-muted-foreground">
             Verified creators
           </Label>
@@ -411,7 +411,7 @@ export function FilterPanel({
             onCheckedChange={(v) => onChange({ ...filters, verifiedOnly: v })}
           />
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <Label htmlFor="connected" className="text-sm font-normal text-muted-foreground">
             Social connected
           </Label>
@@ -421,7 +421,7 @@ export function FilterPanel({
             onCheckedChange={(v) => onChange({ ...filters, connectedOnly: v })}
           />
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <Label htmlFor="remote" className="text-sm font-normal text-muted-foreground">
             Available remotely
           </Label>
@@ -449,7 +449,7 @@ export function FilterDrawer(props: {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline" className="rounded-xl lg:hidden">
+        <Button variant="outline" className="rounded-xl xl:hidden">
           <SlidersHorizontal className="size-4" />
           Filters
           {active > 0 && (
@@ -457,7 +457,7 @@ export function FilterDrawer(props: {
           )}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="flex h-[88vh] flex-col rounded-t-3xl p-0">
+      <SheetContent side="bottom" className="flex h-[88dvh] flex-col rounded-t-3xl p-0">
         <SheetHeader className="shrink-0 border-b border-border px-5 py-4">
           <SheetTitle className="font-display">Filter creators</SheetTitle>
         </SheetHeader>

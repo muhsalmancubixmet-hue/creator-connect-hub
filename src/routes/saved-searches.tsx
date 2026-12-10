@@ -236,7 +236,7 @@ function SavedSearches() {
       ) : isLoading ? (
         <LoadingSkeleton rows={2} />
       ) : searches.length === 0 ? (
-        <div className="card-elevated p-8 text-center max-w-lg mx-auto space-y-3">
+        <div className="card-elevated p-6 sm:p-8 text-center max-w-lg mx-auto space-y-3">
           <div className="size-12 rounded-2xl bg-secondary mx-auto grid place-items-center text-muted-foreground">
             <Search className="size-6" />
           </div>
@@ -245,7 +245,7 @@ function SavedSearches() {
             Save custom creator search configurations and receive alerts as soon as new matching
             creators join.
           </p>
-          <div className="flex justify-center gap-2 pt-2">
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
             <Button variant="outline" className="rounded-xl" onClick={openCreateModal}>
               Create Saved Search
             </Button>
@@ -273,7 +273,7 @@ function SavedSearches() {
             return (
               <div key={s.id} className="card-elevated p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-display text-base font-semibold">{s.name}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {(s.newMatches ?? s.new_matches_count ?? 0) > 0
@@ -281,7 +281,7 @@ function SavedSearches() {
                         : "No new matches"}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     {(s.newMatches ?? s.new_matches_count ?? 0) > 0 && (
                       <Badge className="rounded-full bg-accent text-accent-foreground">
                         {s.newMatches ?? s.new_matches_count} new
@@ -339,12 +339,12 @@ function SavedSearches() {
                   </div>
                 </dl>
 
-                <div className="mt-4 flex items-center justify-between rounded-xl bg-secondary/60 px-4 py-3">
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-4 py-3">
                   <Label
                     htmlFor={`notify-${s.id}`}
                     className="inline-flex items-center gap-2 text-sm font-normal cursor-pointer"
                   >
-                    <Bell className="size-4 text-primary" /> Notify me about new matching creators
+                    <Bell className="size-4 shrink-0 text-primary" /> Notify me about new matching creators
                   </Label>
                   {mounted ? (
                     <Switch
@@ -382,7 +382,7 @@ function SavedSearches() {
       )}
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md rounded-2xl">
           <form
             onSubmit={(e) => {
               e.preventDefault();

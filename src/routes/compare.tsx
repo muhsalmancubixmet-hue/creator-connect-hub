@@ -261,7 +261,7 @@ function Compare() {
               <tr>
                 <th
                   scope="col"
-                  className="sticky left-0 z-10 w-44 border-r border-border bg-card px-5 py-5 text-left align-bottom text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  className="sticky left-0 z-10 w-28 min-w-[112px] border-r border-border bg-card px-3 py-5 text-left align-bottom text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:w-44 sm:px-5"
                 >
                   Metric
                 </th>
@@ -303,7 +303,7 @@ function Compare() {
                 <tr key={r.label} className={i % 2 ? "bg-secondary/40" : ""}>
                   <th
                     scope="row"
-                    className={`sticky left-0 z-10 border-r border-border px-5 py-3.5 text-left font-medium text-muted-foreground ${
+                    className={`sticky left-0 z-10 w-28 min-w-[112px] border-r border-border px-3 py-3.5 text-left font-medium text-muted-foreground sm:w-44 sm:px-5 ${
                       i % 2 ? "bg-secondary" : "bg-card"
                     }`}
                   >

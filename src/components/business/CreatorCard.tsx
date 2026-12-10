@@ -167,9 +167,9 @@ export function CreatorCard({
         </p>
 
         <div className="mt-4 flex items-center gap-2">
-          <Button asChild size="sm" className="flex-1 rounded-xl">
+          <Button asChild size="sm" className="min-w-0 flex-1 rounded-xl">
             <Link to="/creators/$creatorId" params={{ creatorId: creator.id }}>
-              View Profile
+              <span className="truncate">View Profile</span>
             </Link>
           </Button>
           <Button
@@ -191,14 +191,14 @@ export function CreatorCard({
             title={saved ? "Saved to shortlist" : "Save to shortlist"}
           >
             <Bookmark className={cn("size-4", saved && "fill-current")} />
-            <span className="sr-only sm:not-sr-only">
+            <span className="sr-only xl:not-sr-only">
               {saving ? "..." : saved ? "Saved" : "Save"}
             </span>
           </Button>
           <Button asChild size="sm" variant="outline" className="rounded-xl">
             <Link to="/messages" search={{ creatorId: creator.id }}>
               <MessageSquare className="size-4" />
-              <span className="sr-only sm:not-sr-only">Contact</span>
+              <span className="sr-only xl:not-sr-only">Contact</span>
             </Link>
           </Button>
         </div>

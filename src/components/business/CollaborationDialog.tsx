@@ -113,15 +113,15 @@ export function CollaborationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg rounded-2xl p-6 sm:max-w-xl">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:max-w-xl sm:p-6">
         <DialogHeader>
           <div className="flex items-center gap-3">
             <img
               src={creator.avatar}
               alt={creator.name}
-              className="size-11 rounded-full border border-border object-cover"
+              className="size-11 shrink-0 rounded-full border border-border object-cover"
             />
-            <div>
+            <div className="min-w-0 text-left">
               <DialogTitle className="font-display text-lg font-bold">
                 Request Collaboration with {creator.name}
               </DialogTitle>
@@ -217,7 +217,7 @@ export function CollaborationDialog({
             />
           </div>
 
-          <DialogFooter className="mt-6 flex flex-row items-center justify-end gap-2 pt-2">
+          <DialogFooter className="mt-6 flex flex-row flex-wrap items-center justify-end gap-2 pt-2">
             <Button
               type="button"
               variant="outline"

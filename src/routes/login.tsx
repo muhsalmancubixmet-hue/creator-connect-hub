@@ -200,7 +200,7 @@ function LoginPage() {
         <div className="card-elevated mt-6 p-6 sm:p-8">
           {mfaToken ? (
             <>
-              <div className="flex items-center justify-between border-b pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
                 <h2 className="font-display text-lg font-semibold text-foreground">
                   Two-Factor Verification
                 </h2>
@@ -265,7 +265,7 @@ function LoginPage() {
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between border-b pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
                 <h2 className="font-display text-lg font-semibold text-foreground">
                   {mode === "login" ? "Sign In to Workspace" : "Register Brand Account"}
                 </h2>
@@ -404,7 +404,7 @@ function LoginPage() {
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <Label htmlFor="password" className="text-xs font-medium">
                       Password
                     </Label>

@@ -237,7 +237,7 @@ function Campaigns() {
                 <Plus className="size-4" /> Create Campaign
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md max-h-[90dvh] overflow-y-auto">
               <form onSubmit={handleCreateCampaign}>
                 <DialogHeader>
                   <DialogTitle>Launch New Campaign</DialogTitle>
@@ -261,7 +261,7 @@ function Campaigns() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <Label htmlFor="campCat" className="text-xs font-medium">
                         Category Vertical
@@ -295,7 +295,7 @@ function Campaigns() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <Label htmlFor="campLoc" className="text-xs font-medium">
                         Location Scope
@@ -355,7 +355,7 @@ function Campaigns() {
                         value={newCoverImage}
                         onChange={(e) => setNewCoverImage(e.target.value)}
                         placeholder="https://... or upload image file"
-                        className="rounded-xl text-xs flex-1"
+                        className="min-w-0 flex-1 rounded-xl text-xs"
                       />
                       <input
                         ref={coverInputRef}
@@ -448,7 +448,7 @@ function Campaigns() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {list.length === 0 ? (
-            <div className="col-span-full rounded-2xl border border-dashed border-border p-12 text-center">
+            <div className="col-span-full rounded-2xl border border-dashed border-border p-6 text-center sm:p-12">
               <Sparkles className="mx-auto size-8 text-muted-foreground/40" />
               <h3 className="mt-3 font-display text-base font-semibold">
                 No engagements in "{filter}"
@@ -457,7 +457,7 @@ function Campaigns() {
                 Launch a new campaign or reach out to creators directly to start active
                 collaborations.
               </p>
-              <div className="mt-4 flex items-center justify-center gap-2">
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <Button size="sm" onClick={() => setDialogOpen(true)} className="rounded-xl text-xs">
                   <Plus className="size-3.5" /> Launch Campaign
                 </Button>
@@ -488,7 +488,7 @@ function Campaigns() {
                     </div>
                   )}
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-display text-base font-semibold">{title}</h3>
                       <Badge variant="secondary" className="mt-1.5 rounded-full font-normal">
                         {category}

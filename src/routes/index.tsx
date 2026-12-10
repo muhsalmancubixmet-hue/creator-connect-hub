@@ -242,7 +242,7 @@ function Dashboard() {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-card/80 px-3 py-1 text-xs font-medium text-primary shadow-soft">
               <Sparkles className="size-3.5" /> Verified Creators on Influencers.com
             </span>
-            <h1 className="mt-4 font-display text-[28px] font-semibold leading-tight lg:text-4xl">
+            <h1 className="mt-4 font-display text-[28px] font-semibold leading-tight break-words lg:text-4xl">
               Good day, {companyName}
             </h1>
             <p className="mt-2 text-muted-foreground lg:text-lg">
@@ -468,7 +468,7 @@ function Dashboard() {
         </div>
       </div>
 
-      <div className="mt-9 flex items-center justify-between">
+      <div className="mt-9 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-semibold">Recommended influencers</h2>
           <p className="text-sm text-muted-foreground">

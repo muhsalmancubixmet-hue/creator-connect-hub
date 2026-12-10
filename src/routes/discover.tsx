@@ -313,8 +313,8 @@ function Discover() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[288px_1fr]">
-        <aside className="hidden lg:block">
+      <div className="grid gap-6 xl:grid-cols-[288px_1fr]">
+        <aside className="hidden xl:block">
           <div className="card-elevated sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto p-5 scrollbar-thin">
             <FilterPanel
               filters={filters}
@@ -327,9 +327,9 @@ function Discover() {
           </div>
         </aside>
 
-        <div>
+        <div className="min-w-0">
           <div className="card-elevated flex flex-wrap items-center gap-3 p-3">
-            <div className="relative w-full min-w-[220px] flex-1 sm:w-auto">
+            <div className="relative w-full min-w-0 flex-1 sm:w-auto sm:min-w-[220px]">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={filters.query}
@@ -384,7 +384,10 @@ function Discover() {
                 setPage(1);
               }}
             >
-              <SelectTrigger aria-label="Sort creators" className="h-11 w-[168px] rounded-xl">
+              <SelectTrigger
+                aria-label="Sort creators"
+                className="h-11 min-w-[140px] flex-1 rounded-xl sm:w-[168px] sm:flex-none"
+              >
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>

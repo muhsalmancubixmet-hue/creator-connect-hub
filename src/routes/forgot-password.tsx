@@ -91,7 +91,7 @@ function BusinessForgotPasswordPage() {
                 <CheckCircle2 className="size-6" />
               </div>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Please check <strong>{email}</strong> (and spam folder) for a single-use password
+                Please check <strong className="break-all">{email}</strong> (and spam folder) for a single-use password
                 reset link valid for 15 minutes.
               </p>
               <div className="flex flex-col gap-2 pt-2">

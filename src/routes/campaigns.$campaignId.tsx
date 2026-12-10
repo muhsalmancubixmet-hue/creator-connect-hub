@@ -253,8 +253,8 @@ function CampaignDetail() {
             </div>
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4">
-          <div className="text-white">
+        <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4">
+          <div className="min-w-0 text-white">
             <p className="text-xs font-medium opacity-90">
               {locationText || "Location not specified"}
             </p>
@@ -272,7 +272,7 @@ function CampaignDetail() {
 
       {/* Edit Campaign Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90dvh] overflow-y-auto">
           <form onSubmit={handleSaveCampaign}>
             <DialogHeader>
               <DialogTitle>Edit Campaign</DialogTitle>
@@ -305,7 +305,7 @@ function CampaignDetail() {
                     value={editCoverImage}
                     onChange={(e) => setEditCoverImage(e.target.value)}
                     placeholder="https://... or upload image"
-                    className="rounded-xl text-xs flex-1"
+                    className="min-w-0 flex-1 rounded-xl text-xs"
                   />
                   <input
                     ref={coverInputRef}
@@ -333,7 +333,7 @@ function CampaignDetail() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="edit-camp-budget" className="text-xs font-medium">
                     Budget ({(c.currency as CurrencyCode) || displayCurrency})
@@ -362,7 +362,7 @@ function CampaignDetail() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="edit-camp-location" className="text-xs font-medium">
                     Location
@@ -544,10 +544,10 @@ function CampaignDetail() {
                         <img
                           src={app.creator_photo || app.avatar}
                           alt={app.creator_name || app.name || "Creator"}
-                          className="size-12 rounded-xl object-cover"
+                          className="size-12 shrink-0 rounded-xl object-cover"
                         />
                       ) : (
-                        <div className="size-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-sm">
+                        <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">
                           {(app.creator_name || app.name || "C")[0]}
                         </div>
                       )}
@@ -574,7 +574,7 @@ function CampaignDetail() {
                                 ? "destructive"
                                 : "outline"
                         }
-                        className="rounded-full text-xs capitalize"
+                        className="shrink-0 rounded-full text-xs capitalize"
                       >
                         {app.status.toLowerCase()}
                       </Badge>
@@ -754,11 +754,11 @@ function CampaignDetail() {
                     key={app.id}
                     className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
-                    <div>
-                      <p className="font-medium">{app.creator_name || app.name}</p>
-                      <p className="text-xs text-muted-foreground">@{app.creator_handle}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{app.creator_name || app.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">@{app.creator_handle}</p>
                     </div>
-                    <Button asChild size="sm" variant="outline" className="rounded-xl">
+                    <Button asChild size="sm" variant="outline" className="shrink-0 rounded-xl">
                       <Link to="/messages" search={{ creatorId: String(app.creator) }}>
                         <MessageSquare className="size-3.5" /> Open thread
                       </Link>
