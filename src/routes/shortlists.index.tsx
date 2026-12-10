@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, FolderPlus, Loader2, Megaphone, Plus, Sparkles, Users } from "lucide-react";
+import { Bookmark, FolderPlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
@@ -20,6 +20,8 @@ import {
 import {
   getBusinessShortlists,
   createBusinessShortlist,
+  updateBusinessShortlist,
+  deleteBusinessShortlist,
   type BusinessShortlist,
 } from "@/lib/business-api";
 
@@ -42,6 +44,7 @@ export const Route = createFileRoute("/shortlists/")({
 function Shortlists() {
   const queryClient = useQueryClient();
   const [openCreate, setOpenCreate] = useState(false);
+  const [editing, setEditing] = useState<BusinessShortlist | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [color, setColor] = useState("emerald");
@@ -52,21 +55,73 @@ function Shortlists() {
     staleTime: 30000,
   });
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      createBusinessShortlist({ name: name.trim(), description: description.trim(), color }),
-    onSuccess: (newShortlist) => {
-      toast.success(`Shortlist "${newShortlist.name}" created successfully!`);
+  const openCreateModal = () => {
+    setEditing(null);
+    setName("");
+    setDescription("");
+    setColor("emerald");
+    setOpenCreate(true);
+  };
+
+  const openEditModal = (e: React.MouseEvent, s: BusinessShortlist) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setEditing(s);
+    setName(s.name);
+    setDescription(s.description || "");
+    setColor(s.color || "emerald");
+    setOpenCreate(true);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      if (editing) {
+        return updateBusinessShortlist(editing.id, {
+          name: name.trim(),
+          description: description.trim(),
+          color,
+        });
+      }
+      return createBusinessShortlist({
+        name: name.trim(),
+        description: description.trim(),
+        color,
+      });
+    },
+    onSuccess: (saved) => {
+      toast.success(
+        editing
+          ? `Shortlist "${saved.name}" updated!`
+          : `Shortlist "${saved.name}" created successfully!`,
+      );
       queryClient.invalidateQueries({ queryKey: ["business-shortlists"] });
       setOpenCreate(false);
+      setEditing(null);
       setName("");
       setDescription("");
       setColor("emerald");
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.detail || "Failed to create shortlist.");
+      toast.error(err.response?.data?.detail || "Failed to save shortlist.");
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteBusinessShortlist(id),
+    onSuccess: () => {
+      toast.success("Shortlist deleted.");
+      queryClient.invalidateQueries({ queryKey: ["business-shortlists"] });
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.detail || "Failed to delete shortlist.");
+    },
+  });
+
+  const handleDelete = (e: React.MouseEvent, s: BusinessShortlist) => {
+    e.preventDefault();
+    e.stopPropagation();
+    deleteMutation.mutate(s.id);
+  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +129,7 @@ function Shortlists() {
       toast.error("Shortlist name is required.");
       return;
     }
-    createMutation.mutate();
+    saveMutation.mutate();
   };
 
   const COLOR_CHOICES = [
@@ -91,7 +146,7 @@ function Shortlists() {
         title="Shortlists"
         subtitle="Collections of creators saved in database for specific brand campaigns."
         actions={
-          <Button className="rounded-xl" onClick={() => setOpenCreate(true)}>
+          <Button className="rounded-xl" onClick={openCreateModal}>
             <Plus className="size-4" /> New shortlist
           </Button>
         }
@@ -114,9 +169,32 @@ function Shortlists() {
                 <span className="grid size-10 place-items-center rounded-2xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                   <Bookmark className="size-5" />
                 </span>
-                <Badge variant="secondary" className="rounded-full">
-                  {s.creators_count} {s.creators_count === 1 ? "creator" : "creators"}
-                </Badge>
+                <div className="flex items-center gap-1">
+                  <Badge variant="secondary" className="rounded-full">
+                    {s.creators_count} {s.creators_count === 1 ? "creator" : "creators"}
+                  </Badge>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 rounded-lg"
+                    title="Edit shortlist"
+                    onClick={(e) => openEditModal(e, s)}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 rounded-lg text-destructive hover:text-destructive"
+                    title="Delete shortlist"
+                    disabled={deleteMutation.isPending}
+                    onClick={(e) => handleDelete(e, s)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
               </div>
               <h3 className="mt-4 font-display text-base font-semibold group-hover:text-primary transition-colors">
                 {s.name}
@@ -153,7 +231,7 @@ function Shortlists() {
           ))}
 
           <button
-            onClick={() => setOpenCreate(true)}
+            onClick={openCreateModal}
             className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-border text-muted-foreground transition-colors hover:border-primary hover:text-primary hover:bg-primary/5"
           >
             <FolderPlus className="size-7" />
@@ -165,13 +243,15 @@ function Shortlists() {
         </div>
       )}
 
-      {/* Create Shortlist Dialog */}
+      {/* Create / Edit Shortlist Dialog */}
       <Dialog open={openCreate} onOpenChange={setOpenCreate}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Create New Shortlist</DialogTitle>
+            <DialogTitle>{editing ? "Edit Shortlist" : "Create New Shortlist"}</DialogTitle>
             <DialogDescription>
-              Create a custom collection folder to organize and bookmark creators.
+              {editing
+                ? "Update the name, description, or theme color for this shortlist."
+                : "Create a custom collection folder to organize and bookmark creators."}
             </DialogDescription>
           </DialogHeader>
 
@@ -224,8 +304,12 @@ function Shortlists() {
               <Button type="button" variant="outline" onClick={() => setOpenCreate(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createMutation.isPending || !name.trim()}>
-                {createMutation.isPending ? "Creating..." : "Create Shortlist"}
+              <Button type="submit" disabled={saveMutation.isPending || !name.trim()}>
+                {saveMutation.isPending
+                  ? "Saving..."
+                  : editing
+                    ? "Save Changes"
+                    : "Create Shortlist"}
               </Button>
             </DialogFooter>
           </form>

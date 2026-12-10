@@ -69,7 +69,7 @@ function Campaigns() {
   const [newCategory, setNewCategory] = useState("Fashion");
   const [newBudget, setNewBudget] = useState(50000);
   const [newBrief, setNewBrief] = useState("");
-  const [newLocation, setNewLocation] = useState("Kochi, Kerala");
+  const [newLocation, setNewLocation] = useState("");
   const [newCreatorsNeeded, setNewCreatorsNeeded] = useState(3);
   const [newCoverImage, setNewCoverImage] = useState("");
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -113,19 +113,30 @@ function Campaigns() {
 
   // Synthesize formal campaigns and direct creator engagements into a unified roster
   const campaignCards = [
-    ...apiCampaigns.map((c) => ({
-      id: c.id,
-      title: c.title,
-      category: c.category || c.category_name || "Campaign",
-      status: c.status || "Published",
-      budget: (c.total_budget_cents || 0) / 100,
-      brief: c.objective || c.brief || "Brand collaboration campaign.",
-      creatorCount: c.creators_needed || 1,
-      coverImageUrl: c.cover_image_url || "",
-      progress: 35,
-      dateText: "Active",
-      isDirectCollab: false,
-    })),
+    ...apiCampaigns.map((c) => {
+      const needed = Math.max(1, c.creators_needed || 1);
+      const applied = c.applications_count || 0;
+      const fillPct =
+        c.status === "COMPLETED"
+          ? 100
+          : c.status === "DRAFT"
+            ? 0
+            : Math.min(100, Math.round((applied / needed) * 100));
+      return {
+        id: c.id,
+        title: c.title,
+        category: c.category || c.category_name || "Campaign",
+        status: c.status || "Published",
+        budget: (c.total_budget_cents || 0) / 100,
+        brief: c.objective || c.brief || "Brand collaboration campaign.",
+        creatorCount: needed,
+        applicationsCount: applied,
+        coverImageUrl: c.cover_image_url || "",
+        progress: fillPct,
+        dateText: c.deadline ? `Due ${c.deadline.split("T")[0]}` : "Open deadline",
+        isDirectCollab: false,
+      };
+    }),
     ...inquiries.map((inq) => {
       // Map inquiry status to campaign status tabs
       let mappedStatus = "Applications";
@@ -142,7 +153,8 @@ function Campaigns() {
         budget: inq.budget_cents ? inq.budget_cents / 100 : 0,
         brief: inq.message || `Direct partnership with ${inq.creator_name}`,
         creatorCount: 1,
-        progress: inq.status === "ACCEPTED" ? 50 : 20,
+        applicationsCount: inq.messages_count || 0,
+        progress: null as number | null,
         dateText: inq.date || "Recent",
         isDirectCollab: true,
         creatorName: inq.creator_name,
@@ -414,8 +426,8 @@ function Campaigns() {
             const budget = c.budget ?? (c.total_budget_cents || 0) / 100;
             const brief = c.brief || c.objective || "Brand collaboration campaign.";
             const creatorCount = c.creatorCount || 1;
-            const progress = c.progress ?? 35;
-            const dateText = c.dateText || "Active";
+            const progress = c.progress as number | null;
+            const dateText = c.dateText || "Open";
 
             const cardContent = (
               <>
@@ -452,13 +464,17 @@ function Campaigns() {
                   <CalendarDays className="size-3.5" /> {dateText}
                 </p>
 
-                <div className="mt-3">
-                  <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
-                    <span>Production Progress</span>
-                    <span>{progress}%</span>
+                {progress !== null && (
+                  <div className="mt-3">
+                    <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
+                      <span>Applications Fill</span>
+                      <span>
+                        {c.applicationsCount}/{creatorCount} ({progress}%)
+                      </span>
+                    </div>
+                    <Progress value={progress} className="h-1.5" />
                   </div>
-                  <Progress value={progress} className="h-1.5" />
-                </div>
+                )}
               </>
             );
 

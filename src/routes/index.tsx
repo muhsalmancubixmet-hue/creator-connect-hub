@@ -109,27 +109,45 @@ function Dashboard() {
   const recommended = liveCreators.slice(0, 6);
   const companyName = business?.company_name || "Your Business";
 
-  // Combine real campaigns and accepted collaborations
+  // Combine real campaigns and direct collaborations
   const activeEngagements = [
-    ...apiCampaigns.map((c) => ({
-      id: c.id,
-      name: c.title,
-      category: c.category || c.category_name || "Campaign",
-      status: c.status || "Published",
-      budget: (c.total_budget_cents || 0) / 100,
-      creatorsCount: c.creators_needed || 1,
-      progress: 35,
-      isDirect: false,
-    })),
+    ...apiCampaigns.map((c) => {
+      const needed = Math.max(1, c.creators_needed || 1);
+      const applied = c.applications_count || 0;
+      const fillPct =
+        c.status === "COMPLETED"
+          ? 100
+          : c.status === "DRAFT"
+            ? 0
+            : Math.min(100, Math.round((applied / needed) * 100));
+      return {
+        id: c.id,
+        name: c.title,
+        category: c.category || c.category_name || "Campaign",
+        status: c.status || "Published",
+        budget: (c.total_budget_cents || 0) / 100,
+        creatorsCount: needed,
+        applicationsCount: applied,
+        progress: fillPct,
+        isDirect: false,
+      };
+    }),
     ...inquiries.map((inq) => ({
       id: inq.id,
       name: inq.campaign || inq.subject,
       category: `Direct Partner · @${inq.creator_handle}`,
       status:
-        inq.status === "ACCEPTED" ? "Accepted" : inq.status === "NEW" ? "Invited" : "In Progress",
+        inq.status === "ACCEPTED"
+          ? "Accepted"
+          : inq.status === "DECLINED"
+            ? "Declined"
+            : inq.status === "NEW"
+              ? "Invited"
+              : "In Progress",
       budget: inq.budget_cents ? inq.budget_cents / 100 : 0,
       creatorsCount: 1,
-      progress: inq.status === "ACCEPTED" ? 50 : 20,
+      applicationsCount: inq.messages_count || 0,
+      progress: null as number | null,
       isDirect: true,
     })),
   ].slice(0, 4);
@@ -286,23 +304,41 @@ function Dashboard() {
                 No active campaigns or collaborations yet.
               </div>
             ) : (
-              activeEngagements.map((c) => (
-                <Link
-                  key={c.id}
-                  to={c.isDirect ? "/messages" : "/campaigns"}
-                  className="block rounded-2xl border border-border p-4 transition-colors hover:bg-secondary/60"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-medium text-sm">{c.name}</p>
-                    <CampaignStatusBadge status={c.status as any} />
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {c.category} · {formatMoney(c.budget, "INR")} · {c.creatorsCount}{" "}
-                    {c.creatorsCount === 1 ? "creator" : "creators"}
-                  </p>
-                  <Progress value={c.progress} className="mt-3 h-1.5" />
-                </Link>
-              ))
+              activeEngagements.map((c) =>
+                c.isDirect ? (
+                  <Link
+                    key={c.id}
+                    to="/messages"
+                    className="block rounded-2xl border border-border p-4 transition-colors hover:bg-secondary/60"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-medium text-sm">{c.name}</p>
+                      <CampaignStatusBadge status={c.status as any} />
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {c.category} · {formatMoney(c.budget, "INR")} · {c.applicationsCount}{" "}
+                      {c.applicationsCount === 1 ? "message" : "messages"}
+                    </p>
+                  </Link>
+                ) : (
+                  <Link
+                    key={c.id}
+                    to="/campaigns/$campaignId"
+                    params={{ campaignId: c.id }}
+                    className="block rounded-2xl border border-border p-4 transition-colors hover:bg-secondary/60"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-medium text-sm">{c.name}</p>
+                      <CampaignStatusBadge status={c.status as any} />
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {c.category} · {formatMoney(c.budget, "INR")} · {c.applicationsCount}/
+                      {c.creatorsCount} {c.creatorsCount === 1 ? "creator" : "creators"} applied
+                    </p>
+                    {c.progress !== null && <Progress value={c.progress} className="mt-3 h-1.5" />}
+                  </Link>
+                ),
+              )
             )}
           </div>
         </div>

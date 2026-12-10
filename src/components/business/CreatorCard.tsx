@@ -60,12 +60,14 @@ export function CreatorCard({
         selected && "border-primary ring-2 ring-primary/25",
       )}
     >
-      <div className="relative h-24 overflow-hidden">
-        <img
-          src={creator.cover}
-          alt=""
-          className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
+      <div className="relative h-24 overflow-hidden bg-gradient-to-br from-primary/15 via-secondary to-accent/15">
+        {creator.cover && (
+          <img
+            src={creator.cover}
+            alt=""
+            className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/25 to-transparent" />
         {selectable && (
           <label className="absolute left-3 top-3 flex items-center gap-2 rounded-lg bg-card/90 px-2 py-1 text-[11px] font-medium shadow-soft backdrop-blur">
@@ -98,12 +100,16 @@ export function CreatorCard({
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{creator.category}</span>
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="size-3.5" /> {creator.location}
-          </span>
+          {creator.location && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="size-3.5" /> {creator.location}
+            </span>
+          )}
         </div>
 
-        <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{creator.bio}</p>
+        {creator.bio && (
+          <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{creator.bio}</p>
+        )}
 
         <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-secondary/70 p-3 text-center">
           <div className="min-w-0">
@@ -123,7 +129,9 @@ export function CreatorCard({
             </p>
           </div>
           <div className="min-w-0">
-            <p className="truncate font-display text-sm font-semibold">{creator.mainPlatform}</p>
+            <p className="truncate font-display text-sm font-semibold">
+              {creator.mainPlatform || "—"}
+            </p>
             <p className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
               Platform
             </p>

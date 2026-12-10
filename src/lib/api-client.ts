@@ -1,8 +1,7 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 
 const resolveApiBase = (): string => {
-  let base =
-    (import.meta.env["VITE_API_BASE_URL"] as string) || "http://127.0.0.1:8000/api/v1";
+  let base = (import.meta.env["VITE_API_BASE_URL"] as string) || "http://127.0.0.1:8000/api/v1";
   base = base.trim().replace(/\/+$/, "");
   if (!base.endsWith("/api/v1")) {
     base = `${base}/api/v1`;
@@ -74,6 +73,7 @@ apiClient.interceptors.response.use(
       const currentUrl = originalRequest.url || "";
       if (
         currentUrl.includes("/auth/token/") ||
+        currentUrl.includes("/auth/mfa/verify/") ||
         currentUrl.includes("/business/register/") ||
         currentUrl.includes("/auth/business/register/")
       ) {

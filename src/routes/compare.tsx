@@ -1,14 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { BadgeCheck, GitCompareArrows, MessageSquare, Loader2 } from "lucide-react";
+import { BadgeCheck, Download, GitCompareArrows, MessageSquare, Loader2 } from "lucide-react";
 import { z } from "zod";
-import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
 import { EmptyState } from "@/components/business/common";
 import { Button } from "@/components/ui/button";
-import { creators, formatFollowers, formatMoney, type Creator } from "@/data/mock";
+import { formatFollowers, formatMoney, type Creator } from "@/data/mock";
 import { getCreatorDetail, mapBackendCreatorToCreator } from "@/lib/business-api";
 
 const searchSchema = z.object({ ids: fallback(z.string(), "").default("") });
@@ -33,6 +32,11 @@ export const Route = createFileRoute("/compare")({
   component: Compare,
 });
 
+function escapeCsvCell(value: string): string {
+  const safe = value.replace(/"/g, '""');
+  return `"${safe}"`;
+}
+
 function Compare() {
   const { ids } = Route.useSearch();
   const idList = ids
@@ -40,9 +44,10 @@ function Compare() {
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean)
+        .slice(0, 4)
     : [];
 
-  const { data: liveCreators = [], isLoading } = useQuery<Creator[]>({
+  const { data: selected = [], isLoading } = useQuery<Creator[]>({
     queryKey: ["compare-creators", idList],
     queryFn: async () => {
       if (idList.length === 0) return [];
@@ -59,49 +64,97 @@ function Compare() {
     enabled: idList.length > 0,
   });
 
-  // Blend live backend profiles with mock fallback if offline or testing demo IDs
-  const selected: Creator[] =
-    liveCreators.length > 0 ? liveCreators : creators.filter((c) => idList.includes(c.id));
-
-  const rows: { label: string; render: (c: Creator) => React.ReactNode }[] = [
-    { label: "Followers", render: (c) => formatFollowers(c.followers) },
-    { label: "Engagement", render: (c) => `${c.engagement}%` },
-    { label: "Location", render: (c) => c.location || "Kerala, India" },
-    { label: "Category", render: (c) => (c.category as string) || "General" },
+  const rows: {
+    label: string;
+    textValue: (c: Creator) => string;
+    render: (c: Creator) => React.ReactNode;
+  }[] = [
+    {
+      label: "Followers",
+      textValue: (c) => formatFollowers(c.followers),
+      render: (c) => formatFollowers(c.followers),
+    },
+    {
+      label: "Engagement",
+      textValue: (c) => `${c.engagement}%`,
+      render: (c) => `${c.engagement}%`,
+    },
+    {
+      label: "Location",
+      textValue: (c) => c.location || "—",
+      render: (c) => c.location || "—",
+    },
+    {
+      label: "Category",
+      textValue: (c) => (c.category as string) || "—",
+      render: (c) => (c.category as string) || "—",
+    },
     {
       label: "Languages",
-      render: (c) => (c.languages?.length ? c.languages.join(", ") : "English, Malayalam"),
+      textValue: (c) => (c.languages?.length ? c.languages.join(", ") : "—"),
+      render: (c) => (c.languages?.length ? c.languages.join(", ") : "—"),
     },
     {
       label: "Platforms",
+      textValue: (c) =>
+        c.socials?.length ? c.socials.map((s) => s.platform).join(", ") : c.mainPlatform || "—",
       render: (c) =>
-        c.socials?.length
-          ? c.socials.map((s) => s.platform).join(", ")
-          : c.mainPlatform || "Instagram",
+        c.socials?.length ? c.socials.map((s) => s.platform).join(", ") : c.mainPlatform || "—",
     },
     {
       label: "Services",
-      render: (c) =>
-        c.services?.length ? c.services.map((s) => s.name).join(", ") : "Brand Collaborations",
+      textValue: (c) => (c.services?.length ? c.services.map((s) => s.name).join(", ") : "—"),
+      render: (c) => (c.services?.length ? c.services.map((s) => s.name).join(", ") : "—"),
     },
     {
       label: "Starting price",
+      textValue: (c) => formatMoney(c.startingPrice || 0, c.currency || "INR"),
       render: (c) => formatMoney(c.startingPrice || 0, c.currency || "INR"),
     },
     {
       label: "Audience",
+      textValue: (c) =>
+        c.audience
+          ? `${c.audience.female}% female · ${c.audience.topAge}${c.audience.topCities?.length ? ` · ${c.audience.topCities[0]}` : ""}`
+          : "—",
       render: (c) =>
         c.audience
-          ? `${c.audience.female}% female · ${c.audience.topAge} · ${c.audience.topCities?.[0] || "Kochi"}`
-          : "Demographics available upon request",
+          ? `${c.audience.female}% female · ${c.audience.topAge}${c.audience.topCities?.length ? ` · ${c.audience.topCities[0]}` : ""}`
+          : "—",
     },
     {
       label: "Previous collaborations",
+      textValue: (c) =>
+        c.collaborations?.length ? c.collaborations.map((x) => x.brand).join(", ") : "—",
       render: (c) =>
         c.collaborations?.length ? c.collaborations.map((x) => x.brand).join(", ") : "—",
     },
-    { label: "Response rate", render: (c) => `${c.responseRate || 95}%` },
+    {
+      label: "Response rate",
+      textValue: (c) => (c.responseRate != null ? `${c.responseRate}%` : "—"),
+      render: (c) => (c.responseRate != null ? `${c.responseRate}%` : "—"),
+    },
   ];
+
+  const handleExportCsv = () => {
+    if (selected.length === 0) return;
+    const header = ["Metric", ...selected.map((c) => `${c.name} (${c.handle})`)];
+    const lines = [
+      header.map(escapeCsvCell).join(","),
+      ...rows.map((r) =>
+        [r.label, ...selected.map((c) => r.textValue(c))].map(escapeCsvCell).join(","),
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `creator-comparison-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <AppShell>
@@ -110,14 +163,16 @@ function Compare() {
         subtitle="Compare up to four creators before you commit budget."
         actions={
           selected.length > 0 && (
-            <Button
-              className="rounded-xl"
-              onClick={() =>
-                toast.success(`Collaboration request drafted for ${selected.length} creators`)
-              }
-            >
-              <MessageSquare className="size-4" /> Contact Selected Creators
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" className="rounded-xl" onClick={handleExportCsv}>
+                <Download className="size-4" /> Export CSV
+              </Button>
+              <Button asChild className="rounded-xl">
+                <Link to="/messages">
+                  <MessageSquare className="size-4" /> Open Messages
+                </Link>
+              </Button>
+            </div>
           )
         }
       />

@@ -4,6 +4,8 @@ declare global {
   }
 }
 
+const RAZORPAY_SRC = "https://checkout.razorpay.com/v1/checkout.js";
+
 export function loadRazorpayScript(): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof window === "undefined") {
@@ -14,19 +16,39 @@ export function loadRazorpayScript(): Promise<boolean> {
       resolve(true);
       return;
     }
-    const existing = document.querySelector(
-      'script[src="https://checkout.razorpay.com/v1/checkout.js"]',
-    );
+    const existing = document.querySelector<HTMLScriptElement>('script[src*="razorpay"]');
     if (existing) {
-      existing.addEventListener("load", () => resolve(true));
-      existing.addEventListener("error", () => resolve(false));
-      return;
+      if (window.Razorpay || existing.dataset["loaded"] === "true") {
+        resolve(Boolean(window.Razorpay));
+        return;
+      }
+      if (existing.dataset["error"] === "true") {
+        existing.remove();
+      } else {
+        const onLoad = () => {
+          existing.dataset["loaded"] = "true";
+          resolve(Boolean(window.Razorpay));
+        };
+        const onError = () => {
+          existing.dataset["error"] = "true";
+          resolve(false);
+        };
+        existing.addEventListener("load", onLoad, { once: true });
+        existing.addEventListener("error", onError, { once: true });
+        return;
+      }
     }
     const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.src = RAZORPAY_SRC;
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    script.onload = () => {
+      script.dataset["loaded"] = "true";
+      resolve(Boolean(window.Razorpay));
+    };
+    script.onerror = () => {
+      script.dataset["error"] = "true";
+      resolve(false);
+    };
     document.body.appendChild(script);
   });
 }

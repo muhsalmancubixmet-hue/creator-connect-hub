@@ -207,31 +207,34 @@ function Settings() {
         </div>
 
         <div className="card-elevated p-6">
-          <h2 className="font-display text-base font-semibold">Team & Organization</h2>
+          <h2 className="font-display text-base font-semibold">Workspace &amp; Access</h2>
           <Separator className="my-4" />
-          <p className="text-sm text-muted-foreground">
-            Current subscription tier:{" "}
-            <span className="font-semibold text-foreground">
-              {profile?.verification_status === "VERIFIED"
-                ? "Verified Business Workspace"
-                : "Standard Brand Account"}
-            </span>
-          </p>
-          <div className="mt-4 space-y-2">
-            {[
-              [contactName || business?.contact_name || "Workspace Admin", "Owner (Primary)"],
-              ["Kalyan Marketing Team", "Campaign Manager"],
-              ["Operations Desk", "Content Reviewer"],
-            ].map(([n, role], i) => (
-              <div
-                key={`${n}-${i}`}
-                className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5 text-sm"
-              >
-                <span className="font-medium">{n}</span>
-                <span className="text-muted-foreground text-xs">{role}</span>
-              </div>
-            ))}
-          </div>
+          <dl className="space-y-3 text-sm">
+            <div className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
+              <dt className="text-muted-foreground">Workspace Owner</dt>
+              <dd className="font-medium text-foreground">
+                {contactName || business?.contact_name || companyName || "Account Admin"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
+              <dt className="text-muted-foreground">Account Email</dt>
+              <dd className="font-medium text-foreground truncate max-w-[220px]">
+                {contactEmail || business?.contact_email || "—"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
+              <dt className="text-muted-foreground">Verification Status</dt>
+              <dd className="font-semibold text-foreground">
+                {profile?.verification_status || business?.verification_status || "UNVERIFIED"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
+              <dt className="text-muted-foreground">Active Plan</dt>
+              <dd className="font-semibold text-primary">
+                {profile?.subscription_plan || business?.subscription_plan || "Free"}
+              </dd>
+            </div>
+          </dl>
         </div>
 
         <div className="card-elevated p-6">

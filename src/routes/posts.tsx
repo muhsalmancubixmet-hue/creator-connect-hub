@@ -613,7 +613,8 @@ function BrandPostsPage() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display text-lg font-bold">
-              Preview from @{previewEntry?.post.author.handle || previewEntry?.post.author.display_name}
+              Preview from @
+              {previewEntry?.post.author.handle || previewEntry?.post.author.display_name}
             </DialogTitle>
             <DialogDescription>
               {previewEntry ? formatPostTimestamp(previewEntry.created_at) : ""}
@@ -720,7 +721,11 @@ function BrandPostsPage() {
                     >
                       {s.media_type === "VIDEO" ? (
                         s.thumbnail_url ? (
-                          <img src={s.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                          <img
+                            src={s.thumbnail_url}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
                         ) : (
                           <video src={s.url} muted className="h-full w-full object-cover" />
                         )
@@ -846,9 +851,7 @@ function BrandPostsPage() {
                       <span className="max-w-[140px] truncate">{lnk.label || lnk.url}</span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setExternalLinks((prev) => prev.filter((_, i) => i !== idx))
-                        }
+                        onClick={() => setExternalLinks((prev) => prev.filter((_, i) => i !== idx))}
                       >
                         <X className="size-3" />
                       </button>
@@ -901,8 +904,7 @@ function BrandPostsPage() {
                       onClick={() => setSelectedCollabs((prev) => [...prev, actor])}
                       className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] hover:border-primary"
                     >
-                      <Plus className="size-3" />
-                      @{actor.handle || actor.display_name}
+                      <Plus className="size-3" />@{actor.handle || actor.display_name}
                       {actor.verified && <BadgeCheck className="size-3 text-primary" />}
                     </button>
                   ))}
@@ -924,7 +926,10 @@ function BrandPostsPage() {
             <Button variant="outline" onClick={() => setComposerOpen(false)} disabled={publishing}>
               Cancel
             </Button>
-            <Button onClick={() => void handlePublish()} disabled={publishing || uploadProgress !== null}>
+            <Button
+              onClick={() => void handlePublish()}
+              disabled={publishing || uploadProgress !== null}
+            >
               {publishing ? (
                 <>
                   <Loader2 className="size-4 animate-spin" /> Publishing...

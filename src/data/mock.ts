@@ -148,8 +148,8 @@ export interface Creator {
   followers: number;
   engagement: number;
   startingPrice: number;
-  responseRate: number;
-  lastActiveDays: number;
+  responseRate: number | null;
+  lastActiveDays: number | null;
   services: CreatorService[];
   socials: SocialAccount[];
   portfolio: { id: string; type: "Image" | "Reel" | "Video"; src: string; caption: string }[];
@@ -159,7 +159,7 @@ export interface Creator {
     topAge: string;
     topCities: string[];
     authenticity: number;
-  };
+  } | null;
   collaborations: { brand: string; work: string; year: number }[];
   testimonials: { business: string; quote: string; rating: number }[];
   mediaKit: string;

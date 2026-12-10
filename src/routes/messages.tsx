@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   BadgeCheck,
   MessageSquare,
-  Paperclip,
   Search,
   Send,
   ShieldAlert,
@@ -18,7 +17,6 @@ import { AppShell } from "@/components/business/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import { useInquirySocket } from "@/lib/use-inquiry-socket";
@@ -27,8 +25,6 @@ import {
   getBusinessInquiries,
   getBusinessInquiryMessages,
   sendBusinessInquiryMessage,
-  type BusinessInquiryItem,
-  type BusinessInquiryMessage,
 } from "@/lib/business-api";
 
 export const Route = createFileRoute("/messages")({
@@ -73,7 +69,11 @@ function Messages() {
   const [draft, setDraft] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [sendingWs, setSendingWs] = useState(false);
+  const [typingUser, setTypingUser] = useState<string | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const pendingWsBodyRef = useRef<string | null>(null);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data: inquiries = [], isLoading: loadingInquiries } = useQuery({
     queryKey: ["business-inquiries"],
@@ -95,11 +95,20 @@ function Messages() {
   const {
     isConnected,
     sendMessage: sendWsMessage,
+    sendTyping,
     markRead,
   } = useInquirySocket({
     inquiryId: activeInquiry ? activeInquiry.id : null,
     token,
     onNewMessage: (newMsg) => {
+      if (newMsg.sender_role === "business" && pendingWsBodyRef.current !== null) {
+        pendingWsBodyRef.current = null;
+        setSendingWs(false);
+        setDraft("");
+      }
+      if (newMsg.sender_role !== "business") {
+        setTypingUser(null);
+      }
       queryClient.setQueryData(
         ["business-inquiry-messages", activeInquiry?.id],
         (old: any = []) => {
@@ -126,7 +135,14 @@ function Messages() {
     onMessagesRead: () => {
       queryClient.invalidateQueries({ queryKey: ["business-unread-count"] });
     },
+    onTyping: ({ senderName, isTyping }) => {
+      setTypingUser(isTyping ? senderName || "Creator" : null);
+    },
     onError: (err) => {
+      if (pendingWsBodyRef.current !== null) {
+        pendingWsBodyRef.current = null;
+        setSendingWs(false);
+      }
       toast.error(err.detail);
     },
   });
@@ -136,7 +152,6 @@ function Messages() {
     queryFn: async () => {
       if (!activeInquiry) return [];
       const data = await getBusinessInquiryMessages(activeInquiry.id);
-      // Backend automatically marks unread messages from creator as read
       queryClient.invalidateQueries({ queryKey: ["business-unread-count"] });
       return data;
     },
@@ -145,17 +160,30 @@ function Messages() {
   });
 
   useEffect(() => {
-    if (activeInquiry?.id) {
+    setTypingUser(null);
+    pendingWsBodyRef.current = null;
+    setSendingWs(false);
+  }, [activeInquiry?.id]);
+
+  useEffect(() => {
+    if (!isConnected && pendingWsBodyRef.current !== null) {
+      pendingWsBodyRef.current = null;
+      setSendingWs(false);
+    }
+  }, [isConnected]);
+
+  useEffect(() => {
+    if (activeInquiry?.id && isConnected) {
       markRead();
       queryClient.invalidateQueries({ queryKey: ["business-unread-count"] });
     }
-  }, [activeInquiry?.id]);
+  }, [activeInquiry?.id, isConnected, markRead, queryClient]);
 
   useEffect(() => {
     if (messagesContainerRef.current) {
       messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
     }
-  }, [messages.length]);
+  }, [messages.length, typingUser]);
 
   const sendMutation = useMutation({
     mutationFn: (text: string) => {
@@ -174,23 +202,42 @@ function Messages() {
 
   const contactGuard = useMemo(() => detectContactLeakage(draft), [draft]);
 
+  const handleDraftChange = (val: string) => {
+    setDraft(val);
+    if (!isConnected) return;
+    sendTyping(Boolean(val.trim()));
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    if (val.trim()) {
+      typingTimerRef.current = setTimeout(() => {
+        sendTyping(false);
+      }, 2000);
+    }
+  };
+
   const handleSend = () => {
-    if (!draft.trim() || sendMutation.isPending) return;
+    if (!draft.trim() || sendMutation.isPending || sendingWs) return;
     if (contactGuard.isBlocked) {
       toast.error(contactGuard.reason);
       return;
     }
     const text = draft.trim();
-    setDraft("");
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    sendTyping(false);
 
-    // 1. Dispatch over low-latency WebSocket
-    const sentOverWs = sendWsMessage(text);
-    if (!sentOverWs) {
-      // 2. Fallback to REST mutation
-      sendMutation.mutate(text);
-    } else {
-      queryClient.invalidateQueries({ queryKey: ["business-inquiries"] });
+    // 1. Dispatch over low-latency WebSocket; clear draft only upon ACK (new_message)
+    if (isConnected) {
+      pendingWsBodyRef.current = text;
+      setSendingWs(true);
+      const sentOverWs = sendWsMessage(text);
+      if (sentOverWs) {
+        return;
+      }
+      pendingWsBodyRef.current = null;
+      setSendingWs(false);
     }
+
+    // 2. Fallback to REST mutation (clears draft in onSuccess)
+    sendMutation.mutate(text);
   };
 
   const filteredInquiries = inquiries.filter((i) => {
@@ -213,9 +260,21 @@ function Messages() {
           </p>
         </div>
         {inquiries.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-            Live sync active
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-xs font-medium",
+              isConnected
+                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+            )}
+          >
+            <span
+              className={cn(
+                "size-2 rounded-full",
+                isConnected ? "bg-emerald-500 animate-pulse" : "bg-amber-500",
+              )}
+            />
+            {isConnected ? "Live sync active" : "Reconnecting live sync…"}
           </span>
         )}
       </div>
@@ -453,6 +512,11 @@ function Messages() {
                       </div>
                     );
                   })}
+                {typingUser && (
+                  <p className="text-[11px] italic text-muted-foreground">
+                    {typingUser} is typing…
+                  </p>
+                )}
               </div>
 
               {/* Input Area */}
@@ -486,7 +550,7 @@ function Messages() {
                 <div className="flex items-end gap-2">
                   <Input
                     value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    onChange={(e) => handleDraftChange(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
@@ -498,16 +562,18 @@ function Messages() {
                       "h-11 rounded-xl text-xs",
                       contactGuard.isBlocked && "border-destructive focus-visible:ring-destructive",
                     )}
-                    disabled={sendMutation.isPending}
+                    disabled={sendMutation.isPending || sendingWs}
                   />
                   <Button
                     className="rounded-xl"
                     onClick={handleSend}
-                    disabled={!draft.trim() || sendMutation.isPending || contactGuard.isBlocked}
+                    disabled={
+                      !draft.trim() || sendMutation.isPending || sendingWs || contactGuard.isBlocked
+                    }
                   >
                     <Send className="size-4" />
                     <span className="hidden sm:inline">
-                      {sendMutation.isPending ? "Sending..." : "Send"}
+                      {sendMutation.isPending || sendingWs ? "Sending..." : "Send"}
                     </span>
                   </Button>
                 </div>

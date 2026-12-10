@@ -46,7 +46,11 @@ function BusinessSSOCallbackPage() {
         localStorage.setItem("business_refresh_token", data.refresh);
         await refreshProfile();
         toast.success(`Signed in as ${data.user.display_name || data.user.email}`);
-        const safeNext = data.next_path && data.next_path.startsWith("/") ? data.next_path : "/";
+        const rawNext = data.next_path || "/";
+        const safeNext =
+          rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/\\")
+            ? rawNext
+            : "/";
         void navigate({ to: safeNext as any, replace: true });
       } catch (err: any) {
         if (!active) return;

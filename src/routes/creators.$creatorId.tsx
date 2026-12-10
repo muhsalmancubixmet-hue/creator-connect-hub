@@ -22,8 +22,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { creatorById, formatFollowers, formatMoney } from "@/data/mock";
+import { formatFollowers, formatMoney } from "@/data/mock";
 import {
+  downloadCreatorMediaKit,
   getCreatorDetail,
   getDiscoverCreators,
   mapBackendCreatorToCreator,
@@ -40,9 +41,7 @@ export const Route = createFileRoute("/creators/$creatorId")({
     } catch (err) {
       console.warn("Failed to load creator from API:", err);
     }
-    const creator = creatorById(params.creatorId);
-    if (!creator) throw notFound();
-    return { creator };
+    throw notFound();
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
@@ -73,10 +72,39 @@ function CreatorProfile() {
     turnaround?: string;
   } | null>(null);
   const [savingShortlist, setSavingShortlist] = useState(false);
+  const [downloadingMediaKit, setDownloadingMediaKit] = useState(false);
 
   const handleOpenCollab = (service?: any) => {
     setSelectedService(service || null);
     setCollabOpen(true);
+  };
+
+  const handleDownloadMediaKit = async () => {
+    const slugOrId = creator.handle?.replace(/^@/, "") || creator.id;
+    setDownloadingMediaKit(true);
+    try {
+      const res = await downloadCreatorMediaKit(slugOrId);
+      if (res.blob) {
+        const url = URL.createObjectURL(res.blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = res.filename || `${slugOrId}-media-kit.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        toast.success("Media kit downloaded.");
+      } else if (res.url) {
+        window.open(res.url, "_blank", "noopener,noreferrer");
+      } else {
+        toast.info(res.detail || "Media kit request recorded.");
+      }
+    } catch (err: any) {
+      const msg = err?.response?.data?.detail || "Media kit is not yet available for this creator.";
+      toast.error(msg);
+    } finally {
+      setDownloadingMediaKit(false);
+    }
   };
 
   const handleToggleShortlist = async () => {
@@ -114,8 +142,8 @@ function CreatorProfile() {
   return (
     <AppShell>
       <div className="card-elevated overflow-hidden">
-        <div className="relative h-40 lg:h-56">
-          <img src={creator.cover} alt="" className="size-full object-cover" />
+        <div className="relative h-40 lg:h-56 bg-gradient-to-br from-primary/15 via-secondary to-accent/15">
+          {creator.cover && <img src={creator.cover} alt="" className="size-full object-cover" />}
           <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
         </div>
         <div className="-mt-14 px-5 pb-6 lg:px-8">
@@ -135,28 +163,46 @@ function CreatorProfile() {
                 <Badge className="rounded-full bg-primary/10 text-primary">
                   {creator.category}
                 </Badge>
-                <span className="inline-flex items-center gap-1 text-muted-foreground">
-                  <MapPin className="size-4" /> {creator.location}
-                </span>
-                <span className="inline-flex items-center gap-1 text-muted-foreground">
-                  <Globe className="size-4" /> {creator.languages.join(", ")}
-                </span>
+                {creator.location && (
+                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    <MapPin className="size-4" /> {creator.location}
+                  </span>
+                )}
+                {creator.languages.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    <Globe className="size-4" /> {creator.languages.join(", ")}
+                  </span>
+                )}
                 {creator.socialConnected && (
                   <Badge variant="secondary" className="rounded-full">
                     Social connected
                   </Badge>
                 )}
               </div>
-              <p className="mt-4 max-w-2xl text-sm text-muted-foreground">{creator.about}</p>
-              <p className="mt-3 text-sm">
-                <span className="text-muted-foreground">Based in </span>
-                <span className="font-medium">
-                  {creator.geo.city}, {creator.geo.country}
-                </span>
-                <span className="text-muted-foreground"> · Available for </span>
-                <span className="font-medium">{creator.serviceAreas.join(", ")}</span>
-                {creator.travel && <span className="text-muted-foreground"> · Open to travel</span>}
+              <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
+                {creator.about || "No biography provided yet."}
               </p>
+              {(creator.geo.city || creator.geo.country || creator.serviceAreas.length > 0) && (
+                <p className="mt-3 text-sm">
+                  {(creator.geo.city || creator.geo.country) && (
+                    <>
+                      <span className="text-muted-foreground">Based in </span>
+                      <span className="font-medium">
+                        {[creator.geo.city, creator.geo.country].filter(Boolean).join(", ")}
+                      </span>
+                    </>
+                  )}
+                  {creator.serviceAreas.length > 0 && (
+                    <>
+                      <span className="text-muted-foreground"> · Available for </span>
+                      <span className="font-medium">{creator.serviceAreas.join(", ")}</span>
+                    </>
+                  )}
+                  {creator.travel && (
+                    <span className="text-muted-foreground"> · Open to travel</span>
+                  )}
+                </p>
+              )}
             </div>
 
             <div className="flex shrink-0 flex-wrap gap-2">
@@ -289,39 +335,47 @@ function CreatorProfile() {
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="card-elevated p-5">
               <h3 className="font-display text-base font-semibold">Audience breakdown</h3>
-              <div className="mt-4 space-y-4 text-sm">
-                <div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Female</span>
-                    <span className="font-medium">{creator.audience.female}%</span>
+              {creator.audience ? (
+                <div className="mt-4 space-y-4 text-sm">
+                  <div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Female</span>
+                      <span className="font-medium">{creator.audience.female}%</span>
+                    </div>
+                    <Progress value={creator.audience.female} className="mt-2 h-1.5" />
                   </div>
-                  <Progress value={creator.audience.female} className="mt-2 h-1.5" />
-                </div>
-                <div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Male</span>
-                    <span className="font-medium">{creator.audience.male}%</span>
+                  <div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Male</span>
+                      <span className="font-medium">{creator.audience.male}%</span>
+                    </div>
+                    <Progress value={creator.audience.male} className="mt-2 h-1.5" />
                   </div>
-                  <Progress value={creator.audience.male} className="mt-2 h-1.5" />
-                </div>
-                <div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Audience authenticity</span>
-                    <span className="font-medium">{creator.audience.authenticity}%</span>
+                  <div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Audience authenticity</span>
+                      <span className="font-medium">{creator.audience.authenticity}%</span>
+                    </div>
+                    <Progress value={creator.audience.authenticity} className="mt-2 h-1.5" />
                   </div>
-                  <Progress value={creator.audience.authenticity} className="mt-2 h-1.5" />
+                  <p className="text-muted-foreground">
+                    Top age group:{" "}
+                    <span className="font-medium text-foreground">{creator.audience.topAge}</span>
+                  </p>
+                  {creator.audience.topCities.length > 0 && (
+                    <p className="text-muted-foreground">
+                      Top cities:{" "}
+                      <span className="font-medium text-foreground">
+                        {creator.audience.topCities.join(", ")}
+                      </span>
+                    </p>
+                  )}
                 </div>
-                <p className="text-muted-foreground">
-                  Top age group:{" "}
-                  <span className="font-medium text-foreground">{creator.audience.topAge}</span>
+              ) : (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Audience demographics have not been published by this creator yet.
                 </p>
-                <p className="text-muted-foreground">
-                  Top cities:{" "}
-                  <span className="font-medium text-foreground">
-                    {creator.audience.topCities.join(", ")}
-                  </span>
-                </p>
-              </div>
+              )}
             </div>
 
             <div className="card-elevated p-5">
@@ -332,9 +386,15 @@ function CreatorProfile() {
               <Button
                 variant="outline"
                 className="mt-4 rounded-xl"
-                onClick={() => toast("Media kit download starts here")}
+                disabled={downloadingMediaKit}
+                onClick={handleDownloadMediaKit}
               >
-                <Download className="size-4" /> {creator.mediaKit || "Download Media Kit (PDF)"}
+                <Download className="size-4" />{" "}
+                {downloadingMediaKit
+                  ? "Downloading..."
+                  : creator.mediaKit
+                    ? "Download Media Kit (PDF)"
+                    : "Request / Download Media Kit"}
               </Button>
               <h3 className="mt-7 font-display text-base font-semibold">Testimonials</h3>
               <div className="mt-3 space-y-3">

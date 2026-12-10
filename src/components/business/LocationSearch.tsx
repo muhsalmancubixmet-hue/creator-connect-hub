@@ -2,9 +2,8 @@ import { Loader2, MapPin, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
-import { FLAT_LOCATIONS } from "@/data/geo";
 import { cn } from "@/lib/utils";
-import { searchTaxonomyLocations } from "@/lib/business-api";
+import { getTaxonomyLocations, searchTaxonomyLocations } from "@/lib/business-api";
 
 export interface PickedLocation {
   label: string;
@@ -13,9 +12,17 @@ export interface PickedLocation {
   type: string;
 }
 
+function mapTaxonomyItem(d: any): PickedLocation {
+  return {
+    label: d.full_path || (d.parent_name ? `${d.name}, ${d.parent_name}` : d.name),
+    lat: Number(d.latitude ?? d.lat ?? 0),
+    lng: Number(d.longitude ?? d.lng ?? 0),
+    type: d.type || "city",
+  };
+}
+
 /**
- * Global location search: demo catalog matches first, then worldwide
- * OpenStreetMap (Nominatim) results — countries, regions, cities, areas, postcodes.
+ * Global location search backed by live taxonomy locations API.
  */
 export function LocationSearch({
   value,
@@ -30,20 +37,30 @@ export function LocationSearch({
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [taxonomyAll, setTaxonomyAll] = useState<PickedLocation[]>([]);
   const [remote, setRemote] = useState<PickedLocation[]>([]);
   const [loading, setLoading] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
-  const local: PickedLocation[] =
-    q.trim().length > 0
-      ? FLAT_LOCATIONS.filter((l) => l.label.toLowerCase().includes(q.trim().toLowerCase()))
-          .slice(0, 5)
-          .map((l) => ({ label: l.label, lat: l.lat, lng: l.lng, type: l.type }))
-      : [];
+  useEffect(() => {
+    let active = true;
+    getTaxonomyLocations()
+      .then((locs) => {
+        if (active && Array.isArray(locs)) {
+          setTaxonomyAll(locs.map(mapTaxonomyItem));
+        }
+      })
+      .catch(() => {
+        // Ignore preload error; search still runs on input
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 3) {
+    if (term.length < 2) {
       setRemote([]);
       return;
     }
@@ -52,24 +69,15 @@ export function LocationSearch({
       setLoading(true);
       try {
         const backendLocations = await searchTaxonomyLocations(term);
-        if (backendLocations && backendLocations.length > 0) {
-          setRemote(
-            backendLocations.map((d: any) => ({
-              label: d.full_path || `${d.name}, ${d.parent_name || ""}`,
-              lat: Number(d.latitude || 0),
-              lng: Number(d.longitude || 0),
-              type: d.type || "city",
-            })),
-          );
-        } else {
-          setRemote([]);
+        if (!ctrl.signal.aborted) {
+          setRemote(Array.isArray(backendLocations) ? backendLocations.map(mapTaxonomyItem) : []);
         }
       } catch {
         if (!ctrl.signal.aborted) setRemote([]);
       } finally {
         if (!ctrl.signal.aborted) setLoading(false);
       }
-    }, 400);
+    }, 300);
     return () => {
       clearTimeout(t);
       ctrl.abort();
@@ -84,8 +92,11 @@ export function LocationSearch({
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  const seen = new Set(local.map((l) => l.label.split(",")[0]));
-  const results = [...local, ...remote.filter((r) => !seen.has(r.label.split(",")[0]))];
+  const termLower = q.trim().toLowerCase();
+  const filteredPreloaded = termLower
+    ? taxonomyAll.filter((l) => l.label.toLowerCase().includes(termLower)).slice(0, 8)
+    : taxonomyAll.slice(0, 8);
+  const results = remote.length > 0 ? remote : filteredPreloaded;
 
   if (value) {
     return (

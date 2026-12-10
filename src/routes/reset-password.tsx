@@ -23,7 +23,9 @@ function BusinessResetPasswordPage() {
 
   useEffect(() => {
     const raw =
-      typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("token") || "" : "";
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("token") || ""
+        : "";
     setToken(raw);
     if (!raw || raw.length < 16) {
       setTokenError("Invalid or incomplete password reset link.");

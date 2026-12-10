@@ -74,11 +74,13 @@ function ShortlistDetail() {
     mutationFn: async ({
       targetShortlistId,
       creatorId,
+      notes,
     }: {
       targetShortlistId: string;
       creatorId: string;
+      notes?: string;
     }) => {
-      await addCreatorToShortlist(targetShortlistId, creatorId);
+      await addCreatorToShortlist(targetShortlistId, creatorId, notes);
       await removeCreatorFromShortlist(shortlistId, creatorId);
     },
     onSuccess: () => {
@@ -145,7 +147,8 @@ function ShortlistDetail() {
             No creators in this shortlist yet
           </h3>
           <p className="mt-1 text-xs text-muted-foreground max-w-sm mx-auto">
-            Browse creators across Kerala and click "Add to Shortlist" to organize them here.
+            Browse creators in Discover and click &quot;Save to Shortlist&quot; to organize them
+            here.
           </p>
           <Button asChild className="mt-5 rounded-xl">
             <Link to="/discover">Discover Creators</Link>
@@ -193,7 +196,7 @@ function ShortlistDetail() {
 
                     <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                       <MapPin className="size-3" />
-                      <span>{entry.creator_location || "Kerala, India"}</span>
+                      <span>{entry.creator_location || "Location not specified"}</span>
                       <span>·</span>
                       <span>
                         Added{" "}
@@ -245,6 +248,7 @@ function ShortlistDetail() {
                                 moveMutation.mutate({
                                   targetShortlistId: s.id,
                                   creatorId: entry.creator_id,
+                                  ...(entry.notes !== undefined ? { notes: entry.notes } : {}),
                                 })
                               }
                             >

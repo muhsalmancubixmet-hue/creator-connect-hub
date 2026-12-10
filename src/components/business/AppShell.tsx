@@ -1,9 +1,10 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   BarChart3,
   Bookmark,
   Building2,
+  CheckCheck,
   ChevronDown,
   CircleHelp,
   Compass,
@@ -12,6 +13,7 @@ import {
   Film,
   LayoutDashboard,
   LogOut,
+  Mail,
   Megaphone,
   MessageSquare,
   Search,
@@ -21,11 +23,18 @@ import {
   UserRound,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,7 +55,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CURRENCIES,
   CURRENCY_CODES,
@@ -54,11 +63,11 @@ import {
   useDisplayCurrency,
   type CurrencyCode,
 } from "@/lib/currency";
-import { NotificationItem } from "./NotificationItem";
 import { useAuth } from "@/lib/auth-context";
 import {
   getBusinessInquiriesUnreadCount,
   getBusinessNotifications,
+  markBusinessNotificationRead,
   openMarketplaceWithSSO,
   type BusinessNotificationItem,
 } from "@/lib/business-api";
@@ -175,16 +184,41 @@ function Sidebar() {
 }
 
 function NotificationsBell() {
+  const queryClient = useQueryClient();
   const { data: notificationsList = [] } = useQuery<BusinessNotificationItem[]>({
     queryKey: ["business-notifications"],
     queryFn: getBusinessNotifications,
     refetchInterval: 15000,
   });
-  const unread = notificationsList.filter((n) => !n.is_read).length;
+
+  const markReadMutation = useMutation({
+    mutationFn: markBusinessNotificationRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["business-notifications"] });
+    },
+  });
+
+  const markAllMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.allSettled(ids.map((id) => markBusinessNotificationRead(id)));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["business-notifications"] });
+    },
+  });
+
+  const unreadItems = notificationsList.filter((n) => !n.is_read);
+  const unread = unreadItems.length;
+
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative rounded-xl">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative rounded-xl"
+          aria-label="Notifications"
+        >
           <Bell className="size-5" />
           {unread > 0 && (
             <span className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-accent text-[10px] font-semibold text-accent-foreground">
@@ -196,20 +230,50 @@ function NotificationsBell() {
       <PopoverContent align="end" className="w-[360px] rounded-2xl p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <p className="font-display text-sm font-semibold">Notifications</p>
-          <Link to="/notifications" className="text-xs font-medium text-primary hover:underline">
-            View all
-          </Link>
+          <div className="flex items-center gap-3">
+            {unread > 0 && (
+              <button
+                type="button"
+                disabled={markAllMutation.isPending}
+                onClick={() => markAllMutation.mutate(unreadItems.map((n) => n.id))}
+                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <CheckCheck className="size-3.5" /> Mark all read
+              </button>
+            )}
+            <Link to="/notifications" className="text-xs font-medium text-primary hover:underline">
+              View all
+            </Link>
+          </div>
         </div>
         <ScrollArea className="max-h-[360px]">
           {notificationsList.length === 0 ? (
             <div className="p-4 text-center text-xs text-muted-foreground">No notifications</div>
           ) : (
             <div className="divide-y divide-border">
-              {notificationsList.slice(0, 5).map((n) => (
-                <div key={n.id} className="p-3 text-xs">
-                  <p className="font-semibold text-foreground">{n.title}</p>
-                  <p className="text-muted-foreground mt-0.5">{n.message}</p>
-                </div>
+              {notificationsList.slice(0, 6).map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => {
+                    if (!n.is_read) markReadMutation.mutate(n.id);
+                  }}
+                  className={cn(
+                    "flex w-full items-start gap-2.5 p-3 text-left text-xs transition-colors hover:bg-secondary/60",
+                    !n.is_read && "bg-primary/5",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "mt-1.5 size-2 shrink-0 rounded-full",
+                      n.is_read ? "bg-transparent" : "bg-primary",
+                    )}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-foreground">{n.title}</p>
+                    <p className="text-muted-foreground mt-0.5 line-clamp-2">{n.message}</p>
+                  </div>
+                </button>
               ))}
             </div>
           )}
@@ -287,6 +351,9 @@ function ProfileMenu() {
 
 function Header() {
   const [query, setQuery] = useState("");
+  const [helpOpen, setHelpOpen] = useState(false);
+  const navigate = useNavigate();
+
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-xl lg:px-6">
       <Sheet>
@@ -319,14 +386,18 @@ function Header() {
         className="relative hidden flex-1 md:block md:max-w-md"
         onSubmit={(e) => {
           e.preventDefault();
-          toast(query ? `Searching for "${query}"` : "Type something to search");
+          const trimmed = query.trim();
+          void navigate({
+            to: "/discover",
+            search: trimmed ? { q: trimmed } : {},
+          });
         }}
       >
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search creators, campaigns, messages…"
+          placeholder="Search creators by name, category, location…"
           className="h-10 rounded-xl border-border bg-secondary/60 pl-9"
         />
       </form>
@@ -342,13 +413,54 @@ function Header() {
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Help & Support"
           className="hidden rounded-xl sm:inline-flex"
-          onClick={() => toast("Help centre opens here")}
+          onClick={() => setHelpOpen(true)}
         >
           <CircleHelp className="size-5" />
         </Button>
         <ProfileMenu />
       </div>
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Business Suite Help &amp; Support</DialogTitle>
+            <DialogDescription>
+              Quick guides and direct support for managing campaigns and creator inquiries.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-sm">
+            <div className="rounded-xl border border-border p-3">
+              <p className="font-medium">Discover &amp; Shortlist</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Filter creators by category, location, followers, and budget, save searches for
+                alerts, or compare up to 4 creators side by side.
+              </p>
+            </div>
+            <div className="rounded-xl border border-border p-3">
+              <p className="font-medium">Need Account or Billing Assistance?</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Reach our Business Support team anytime at{" "}
+                <a href="mailto:support@influencers.com" className="text-primary underline">
+                  support@influencers.com
+                </a>
+                .
+              </p>
+            </div>
+          </div>
+          <DialogFooter className="flex flex-row justify-between sm:justify-between">
+            <Button asChild variant="outline" className="rounded-xl">
+              <a href="mailto:support@influencers.com?subject=Business%20Suite%20Support">
+                <Mail className="size-4" /> Email Support
+              </a>
+            </Button>
+            <Button className="rounded-xl" onClick={() => setHelpOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

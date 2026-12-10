@@ -21,15 +21,65 @@ export interface WorldMapProps {
   onSelect?: (id: string) => void;
 }
 
+function sanitizeImageUrl(url: string | undefined): string {
+  if (!url) return "";
+  const trimmed = url.trim();
+  if (trimmed.startsWith("/")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.href;
+    }
+  } catch {
+    // Invalid URL
+  }
+  return "";
+}
+
 function avatarIcon(c: Creator, active: boolean) {
+  const wrapper = document.createElement("div");
+  wrapper.style.width = "44px";
+  wrapper.style.height = "44px";
+  wrapper.style.borderRadius = "9999px";
+  wrapper.style.overflow = "hidden";
+  wrapper.style.border = `3px solid ${active ? "var(--accent)" : "var(--card)"}`;
+  wrapper.style.boxShadow = "0 6px 16px rgb(0 0 0 / .25)";
+  wrapper.style.background = "var(--secondary)";
+  wrapper.style.display = "grid";
+  wrapper.style.placeItems = "center";
+
+  const safeSrc = sanitizeImageUrl(c.avatar);
+  if (safeSrc) {
+    const img = document.createElement("img");
+    img.src = safeSrc;
+    img.alt = c.name || "";
+    img.style.width = "100%";
+    img.style.height = "100%";
+    img.style.objectFit = "cover";
+    wrapper.appendChild(img);
+  } else {
+    const span = document.createElement("span");
+    span.textContent = (c.name || "C").slice(0, 1).toUpperCase();
+    span.style.fontWeight = "600";
+    span.style.fontSize = "14px";
+    wrapper.appendChild(span);
+  }
+
   return L.divIcon({
     className: "",
     iconSize: [44, 44],
     iconAnchor: [22, 22],
-    html: `<div style="width:44px;height:44px;border-radius:9999px;overflow:hidden;border:3px solid ${
-      active ? "var(--accent)" : "var(--card)"
-    };box-shadow:0 6px 16px rgb(0 0 0 / .25)"><img src="${c.avatar}" alt="" style="width:100%;height:100%;object-fit:cover"/></div>`,
+    html: wrapper,
   });
+}
+
+function hasValidCoords(c: Creator): c is Creator & { geo: { lat: number; lng: number } } {
+  return (
+    c.geo.lat != null &&
+    c.geo.lng != null &&
+    Number.isFinite(c.geo.lat) &&
+    Number.isFinite(c.geo.lng)
+  );
 }
 
 function FitView({ creators, center, radiusKm }: WorldMapProps) {
@@ -39,11 +89,12 @@ function FitView({ creators, center, radiusKm }: WorldMapProps) {
       map.fitBounds(L.latLng(center.lat, center.lng).toBounds(radiusKm * 2000), { maxZoom: 12 });
       return;
     }
-    if (!creators.length) {
+    const located = creators.filter(hasValidCoords);
+    if (!located.length) {
       map.setView([20, 10], 2);
       return;
     }
-    const b = L.latLngBounds(creators.map((c) => [c.geo.lat, c.geo.lng] as [number, number]));
+    const b = L.latLngBounds(located.map((c) => [c.geo.lat, c.geo.lng] as [number, number]));
     map.fitBounds(b, { padding: [40, 40], maxZoom: 10 });
   }, [map, creators, center, radiusKm]);
   return null;
@@ -53,7 +104,7 @@ export default function WorldMap(props: WorldMapProps) {
   const { creators, center, radiusKm, selectedId, onSelect } = props;
   const markers = useMemo(
     () =>
-      creators.map((c) => (
+      creators.filter(hasValidCoords).map((c) => (
         <Marker
           key={c.id}
           position={[c.geo.lat, c.geo.lng]}
@@ -63,7 +114,10 @@ export default function WorldMap(props: WorldMapProps) {
           <Popup>
             <strong>{c.name}</strong>
             <br />
-            {c.category} · {c.geo.city}, {c.geo.country}
+            {c.category}
+            {c.geo.city || c.geo.country
+              ? ` · ${[c.geo.city, c.geo.country].filter(Boolean).join(", ")}`
+              : ""}
           </Popup>
         </Marker>
       )),

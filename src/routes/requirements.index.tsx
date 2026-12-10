@@ -31,11 +31,12 @@ export function RequirementCard({ id, requirement }: { id?: string; requirement?
   if (!r) return null;
 
   const budget = r.budget ?? (r.min_budget_cents || 0) / 100;
+  const currency = r.currency || "INR";
   const creatorsNeeded = r.creatorsNeeded ?? r.creators_needed ?? 1;
   const applications = r.applications ?? r.applications_count ?? 0;
   const deliverables = r.deliverables || [];
-  const location = r.location || r.location_text || "Kerala, India";
-  const deadline = r.deadline || "Open";
+  const location = r.location || r.location_text || "Worldwide";
+  const deadline = r.deadline ? r.deadline.split("T")[0] : "Open";
 
   return (
     <Link
@@ -79,7 +80,7 @@ export function RequirementCard({ id, requirement }: { id?: string; requirement?
           <CalendarDays className="size-3.5" /> Due {deadline}
         </div>
         <div className="font-display font-semibold text-foreground">
-          {formatMoney(budget, "INR")}
+          {formatMoney(budget, currency)}
         </div>
       </dl>
     </Link>
