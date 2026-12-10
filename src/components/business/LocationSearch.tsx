@@ -1,5 +1,5 @@
 import { Loader2, MapPin, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -40,7 +40,9 @@ export function LocationSearch({
   const [taxonomyAll, setTaxonomyAll] = useState<PickedLocation[]>([]);
   const [remote, setRemote] = useState<PickedLocation[]>([]);
   const [loading, setLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
+  const listboxId = useId();
 
   useEffect(() => {
     let active = true;
@@ -97,6 +99,14 @@ export function LocationSearch({
     ? taxonomyAll.filter((l) => l.label.toLowerCase().includes(termLower)).slice(0, 8)
     : taxonomyAll.slice(0, 8);
   const results = remote.length > 0 ? remote : filteredPreloaded;
+  const showDropdown = open && Boolean(q.trim());
+
+  const selectLocation = (loc: PickedLocation) => {
+    onSelect(loc);
+    setQ("");
+    setOpen(false);
+    setActiveIndex(-1);
+  };
 
   if (value) {
     return (
@@ -128,8 +138,37 @@ export function LocationSearch({
         onChange={(e) => {
           setQ(e.target.value);
           setOpen(true);
+          setActiveIndex(-1);
         }}
         onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setOpen(false);
+            setActiveIndex(-1);
+            return;
+          }
+          if (!results.length) return;
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setOpen(true);
+            setActiveIndex((prev) => (prev + 1) % results.length);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setOpen(true);
+            setActiveIndex((prev) => (prev <= 0 ? results.length - 1 : prev - 1));
+          } else if (e.key === "Enter" && showDropdown && activeIndex >= 0 && results[activeIndex]) {
+            e.preventDefault();
+            selectLocation(results[activeIndex]);
+          }
+        }}
+        role="combobox"
+        aria-expanded={showDropdown}
+        aria-controls={showDropdown ? listboxId : undefined}
+        aria-activedescendant={
+          showDropdown && activeIndex >= 0 && results[activeIndex]
+            ? `${listboxId}-option-${activeIndex}`
+            : undefined
+        }
         placeholder={placeholder}
         aria-label="Search location"
         className="h-11 rounded-xl border-transparent bg-secondary/60 pl-9 pr-9"
@@ -137,19 +176,26 @@ export function LocationSearch({
       {loading && (
         <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
       )}
-      {open && q.trim() && (
-        <div className="absolute z-[1100] mt-2 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-lift">
+      {showDropdown && (
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-label="Location suggestions"
+          className="absolute z-[1100] mt-2 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-lift"
+        >
           {results.length ? (
-            results.map((r) => (
+            results.map((r, idx) => (
               <button
-                key={`${r.label}-${r.lat}`}
+                key={`${r.label}-${r.lat}-${idx}`}
+                id={`${listboxId}-option-${idx}`}
                 type="button"
-                className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-sm hover:bg-secondary"
-                onClick={() => {
-                  onSelect(r);
-                  setQ("");
-                  setOpen(false);
-                }}
+                role="option"
+                aria-selected={idx === activeIndex}
+                className={cn(
+                  "flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-sm hover:bg-secondary",
+                  idx === activeIndex && "bg-secondary",
+                )}
+                onClick={() => selectLocation(r)}
               >
                 <Search className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">

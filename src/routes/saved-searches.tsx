@@ -1,10 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bell, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { AlertCircle, Bell, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
+import { EmptyState, LoadingSkeleton } from "@/components/business/common";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -72,13 +83,14 @@ function buildDiscoverSearchParams(s: SavedSearchData) {
 }
 
 function SavedSearches() {
-  useDisplayCurrency();
+  const displayCurrency = useDisplayCurrency();
   const queryClient = useQueryClient();
   const [mounted, setMounted] = useState(false);
 
   // Create / Edit modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSearch, setEditingSearch] = useState<SavedSearchData | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SavedSearchData | null>(null);
   const [formName, setFormName] = useState("");
   const [formQuery, setFormQuery] = useState("");
   const [formCategory, setFormCategory] = useState("");
@@ -89,7 +101,12 @@ function SavedSearches() {
     setMounted(true);
   }, []);
 
-  const { data: searches = [], isLoading } = useQuery({
+  const {
+    data: searches = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["business-saved-searches"],
     queryFn: getBusinessSavedSearches,
   });
@@ -205,10 +222,19 @@ function SavedSearches() {
         }
       />
 
-      {isLoading ? (
-        <div className="flex h-48 items-center justify-center">
-          <Loader2 className="size-6 animate-spin text-primary" />
-        </div>
+      {isError ? (
+        <EmptyState
+          icon={<AlertCircle className="size-5 text-destructive" />}
+          title="Could not load saved searches"
+          description="There was a problem loading your saved searches. Please try again."
+          action={
+            <Button className="rounded-xl" onClick={() => void refetch()}>
+              <RefreshCw className="size-4" /> Retry
+            </Button>
+          }
+        />
+      ) : isLoading ? (
+        <LoadingSkeleton rows={2} />
       ) : searches.length === 0 ? (
         <div className="card-elevated p-8 text-center max-w-lg mx-auto space-y-3">
           <div className="size-12 rounded-2xl bg-secondary mx-auto grid place-items-center text-muted-foreground">
@@ -240,6 +266,9 @@ function SavedSearches() {
               ]),
             );
             const discoverSearch = buildDiscoverSearchParams(s);
+            const followersRange = s.followers ?? s.filters?.followers;
+            const minEngagementVal = s.minEngagement ?? s.filters?.minEngagement ?? 0;
+            const budgetRange = s.budget ?? s.filters?.budget;
 
             return (
               <div key={s.id} className="card-elevated p-5">
@@ -259,10 +288,12 @@ function SavedSearches() {
                       </Badge>
                     )}
                     <Button
+                      type="button"
                       variant="ghost"
                       size="icon"
                       className="size-8 rounded-lg"
                       onClick={() => openEditModal(s)}
+                      aria-label={`Edit ${s.name}`}
                       title="Edit saved search"
                     >
                       <Pencil className="size-3.5" />
@@ -286,19 +317,24 @@ function SavedSearches() {
                   <div>
                     Followers:{" "}
                     <span className="font-medium text-foreground">
-                      {s.followers?.[0] != null ? formatFollowers(s.followers[0]) : "0"}–
-                      {s.followers?.[1] != null ? formatFollowers(s.followers[1]) : "Any"}
+                      {followersRange?.[0] != null ? formatFollowers(followersRange[0]) : "0"}–
+                      {followersRange?.[1] != null ? formatFollowers(followersRange[1]) : "Any"}
                     </span>
                   </div>
                   <div>
                     Engagement:{" "}
-                    <span className="font-medium text-foreground">{s.minEngagement ?? 0}%+</span>
+                    <span className="font-medium text-foreground">{minEngagementVal}%+</span>
                   </div>
                   <div className="col-span-2">
                     Budget:{" "}
                     <span className="font-medium text-foreground">
-                      {s.budget?.[0] != null ? formatMoney(s.budget[0], "INR") : "0"} –{" "}
-                      {s.budget?.[1] != null ? formatMoney(s.budget[1], "INR") : "Any"}
+                      {budgetRange?.[0] != null
+                        ? formatMoney(budgetRange[0], displayCurrency)
+                        : formatMoney(0, displayCurrency)}{" "}
+                      –{" "}
+                      {budgetRange?.[1] != null
+                        ? formatMoney(budgetRange[1], displayCurrency)
+                        : "Any"}
                     </span>
                   </div>
                 </dl>
@@ -329,10 +365,12 @@ function SavedSearches() {
                     </Link>
                   </Button>
                   <Button
+                    type="button"
                     variant="ghost"
                     disabled={deleteMutation.isPending}
                     className="rounded-xl text-destructive hover:text-destructive"
-                    onClick={() => handleDelete(s.id, s.name)}
+                    aria-label={`Delete ${s.name}`}
+                    onClick={() => setDeleteTarget(s)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -405,8 +443,15 @@ function SavedSearches() {
                   className="mt-1.5 rounded-xl"
                 />
               </div>
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                <Checkbox checked={formNotify} onCheckedChange={(v) => setFormNotify(Boolean(v))} />
+              <label
+                htmlFor="ss-notify"
+                className="flex cursor-pointer items-center gap-2.5 text-sm"
+              >
+                <Checkbox
+                  id="ss-notify"
+                  checked={formNotify}
+                  onCheckedChange={(v) => setFormNotify(Boolean(v))}
+                />
                 <span>Notify me about new matching creators</span>
               </label>
             </div>
@@ -430,6 +475,30 @@ function SavedSearches() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete &ldquo;{deleteTarget?.name}&rdquo;?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This saved search and its match alerts will be permanently removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!deleteTarget) return;
+                handleDelete(deleteTarget.id, deleteTarget.name);
+                setDeleteTarget(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

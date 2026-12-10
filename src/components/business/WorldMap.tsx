@@ -102,13 +102,17 @@ function FitView({ creators, center, radiusKm }: WorldMapProps) {
 
 export default function WorldMap(props: WorldMapProps) {
   const { creators, center, radiusKm, selectedId, onSelect } = props;
+  const validItems = useMemo(() => creators.filter(hasValidCoords), [creators]);
   const markers = useMemo(
     () =>
-      creators.filter(hasValidCoords).map((c) => (
+      validItems.map((c) => (
         <Marker
           key={c.id}
           position={[c.geo.lat, c.geo.lng]}
           icon={avatarIcon(c, c.id === selectedId)}
+          title={c.name || "Creator location"}
+          alt={c.name || "Creator location"}
+          keyboard
           eventHandlers={{ click: () => onSelect?.(c.id) }}
         >
           <Popup>
@@ -121,31 +125,40 @@ export default function WorldMap(props: WorldMapProps) {
           </Popup>
         </Marker>
       )),
-    [creators, selectedId, onSelect],
+    [validItems, selectedId, onSelect],
   );
 
   return (
-    <MapContainer
-      center={[20, 10]}
-      zoom={2}
-      minZoom={2}
-      worldCopyJump
-      scrollWheelZoom
-      className="size-full"
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      <MarkerClusterGroup chunkedLoading>{markers}</MarkerClusterGroup>
-      {center && radiusKm ? (
-        <Circle
-          center={[center.lat, center.lng]}
-          radius={radiusKm * 1000}
-          pathOptions={{ color: "var(--primary)", weight: 1.5, fillOpacity: 0.08 }}
+    <div className="relative size-full">
+      <MapContainer
+        center={[20, 10]}
+        zoom={2}
+        minZoom={2}
+        worldCopyJump
+        scrollWheelZoom
+        className="size-full"
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-      ) : null}
-      <FitView {...props} />
-    </MapContainer>
+        <MarkerClusterGroup chunkedLoading>{markers}</MarkerClusterGroup>
+        {center && radiusKm ? (
+          <Circle
+            center={[center.lat, center.lng]}
+            radius={radiusKm * 1000}
+            pathOptions={{ color: "var(--primary)", weight: 1.5, fillOpacity: 0.08 }}
+          />
+        ) : null}
+        <FitView {...props} />
+      </MapContainer>
+      {validItems.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center p-4">
+          <div className="rounded-xl border border-border bg-card/95 px-4 py-2.5 text-center text-xs text-muted-foreground shadow-soft backdrop-blur">
+            No creators with mapped coordinates match your current filters.
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

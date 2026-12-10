@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  AlertCircle,
   ArrowRight,
   Bookmark,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   FileText,
   Megaphone,
   MessageSquare,
+  RefreshCw,
   Send,
   Sparkles,
   Users,
@@ -15,9 +17,10 @@ import {
 
 import { AppShell } from "@/components/business/AppShell";
 import { CreatorGrid } from "@/components/business/CreatorCard";
-import { CampaignStatusBadge, StatCard } from "@/components/business/common";
+import { CampaignStatusBadge, LoadingSkeleton, StatCard } from "@/components/business/common";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney, useDisplayCurrency } from "@/data/mock";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery } from "@tanstack/react-query";
@@ -80,10 +83,15 @@ const quickActions = [
 ];
 
 function Dashboard() {
-  useDisplayCurrency();
+  const displayCurrency = useDisplayCurrency();
   const { business } = useAuth();
 
-  const { data: creatorData } = useQuery({
+  const {
+    data: creatorData,
+    isLoading: loadingCreators,
+    isError: errorCreators,
+    refetch: refetchCreators,
+  } = useQuery({
     queryKey: ["dashboard-creators"],
     queryFn: async () => {
       const res = await getDiscoverCreators();
@@ -91,20 +99,43 @@ function Dashboard() {
     },
   });
 
-  const { data: stats } = useQuery({
+  const {
+    data: stats,
+    isLoading: loadingStats,
+    isError: errorStats,
+    refetch: refetchStats,
+  } = useQuery({
     queryKey: ["business-dashboard-stats"],
     queryFn: getBusinessDashboardStats,
   });
 
-  const { data: apiCampaigns = [] } = useQuery({
+  const {
+    data: apiCampaigns = [],
+    isLoading: loadingCampaigns,
+    isError: errorCampaigns,
+    refetch: refetchCampaigns,
+  } = useQuery({
     queryKey: ["business-campaigns"],
     queryFn: getBusinessCampaigns,
   });
 
-  const { data: inquiries = [] } = useQuery({
+  const {
+    data: inquiries = [],
+    isLoading: loadingInquiries,
+    isError: errorInquiries,
+    refetch: refetchInquiries,
+  } = useQuery({
     queryKey: ["business-inquiries"],
     queryFn: getBusinessInquiries,
   });
+
+  const hasError = errorCreators || errorStats || errorCampaigns || errorInquiries;
+  const retryAll = () => {
+    if (errorCreators) void refetchCreators();
+    if (errorStats) void refetchStats();
+    if (errorCampaigns) void refetchCampaigns();
+    if (errorInquiries) void refetchInquiries();
+  };
 
   const liveCreators = creatorData || [];
   const recommended = liveCreators.slice(0, 6);
@@ -157,7 +188,8 @@ function Dashboard() {
   const realActivities = inquiries.map((inq) => {
     const isAccepted = inq.status === "ACCEPTED";
     const inqBudgetNum = inq.budget_cents ? inq.budget_cents / 100 : 0;
-    const formattedInqBudget = inqBudgetNum > 0 ? formatMoney(inqBudgetNum, "INR") : inq.budget;
+    const formattedInqBudget =
+      inqBudgetNum > 0 ? formatMoney(inqBudgetNum, displayCurrency) : inq.budget;
     return {
       id: inq.id,
       title: isAccepted
@@ -194,7 +226,7 @@ function Dashboard() {
     },
     {
       label: "Total Budget",
-      value: formatMoney(stats?.total_budget ?? 0, "INR"),
+      value: formatMoney(stats?.total_budget ?? 0, displayCurrency),
       change: "Allocated across initiatives",
       tone: "primary" as const,
       icon: Clock3,
@@ -245,20 +277,43 @@ function Dashboard() {
         </div>
       </section>
 
+      {hasError && (
+        <div
+          role="alert"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm"
+        >
+          <span className="inline-flex items-center gap-2 text-destructive">
+            <AlertCircle className="size-4 shrink-0" />
+            Some dashboard data failed to load.
+          </span>
+          <Button type="button" size="sm" variant="outline" className="rounded-xl" onClick={retryAll}>
+            <RefreshCw className="size-3.5" /> Retry
+          </Button>
+        </div>
+      )}
+
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statItems.map((s) => {
-          const Icon = s.icon;
-          return (
-            <StatCard
-              key={s.label}
-              label={s.label}
-              value={s.value}
-              change={s.change}
-              tone={s.tone}
-              icon={<Icon className="size-4.5" />}
-            />
-          );
-        })}
+        {loadingStats || loadingCampaigns || loadingInquiries
+          ? Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="card-elevated p-5">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="mt-3 h-8 w-20" />
+                <Skeleton className="mt-2 h-3 w-32" />
+              </div>
+            ))
+          : statItems.map((s) => {
+              const Icon = s.icon;
+              return (
+                <StatCard
+                  key={s.label}
+                  label={s.label}
+                  value={s.value}
+                  change={s.change}
+                  tone={s.tone}
+                  icon={<Icon className="size-4.5" />}
+                />
+              );
+            })}
       </div>
 
       <h2 className="mt-9 font-display text-lg font-semibold">Quick actions</h2>
@@ -300,9 +355,26 @@ function Dashboard() {
             </Link>
           </div>
           <div className="mt-4 space-y-4">
-            {activeEngagements.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
-                No active campaigns or collaborations yet.
+            {loadingCampaigns || loadingInquiries ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="rounded-2xl border border-border p-4">
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="mt-2 h-3 w-36" />
+                </div>
+              ))
+            ) : activeEngagements.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border px-4 py-8 text-center">
+                <p className="text-xs text-muted-foreground">
+                  No active campaigns or collaborations yet.
+                </p>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <Button asChild size="sm" variant="outline" className="rounded-xl">
+                    <Link to="/campaigns">Create campaign</Link>
+                  </Button>
+                  <Button asChild size="sm" className="rounded-xl">
+                    <Link to="/discover">Find creators</Link>
+                  </Button>
+                </div>
               </div>
             ) : (
               activeEngagements.map((c) =>
@@ -314,10 +386,10 @@ function Dashboard() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium text-sm">{c.name}</p>
-                      <CampaignStatusBadge status={c.status as any} />
+                      <CampaignStatusBadge status={c.status} />
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {c.category} · {formatMoney(c.budget, "INR")} · {c.applicationsCount}{" "}
+                      {c.category} · {formatMoney(c.budget, displayCurrency)} · {c.applicationsCount}{" "}
                       {c.applicationsCount === 1 ? "message" : "messages"}
                     </p>
                   </Link>
@@ -330,10 +402,10 @@ function Dashboard() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium text-sm">{c.name}</p>
-                      <CampaignStatusBadge status={c.status as any} />
+                      <CampaignStatusBadge status={c.status} />
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {c.category} · {formatMoney(c.budget, "INR")} · {c.applicationsCount}/
+                      {c.category} · {formatMoney(c.budget, displayCurrency)} · {c.applicationsCount}/
                       {c.creatorsCount} {c.creatorsCount === 1 ? "creator" : "creators"} applied
                     </p>
                     {c.progress !== null && <Progress value={c.progress} className="mt-3 h-1.5" />}
@@ -352,9 +424,22 @@ function Dashboard() {
             </Link>
           </div>
           <ul className="mt-4 space-y-4">
-            {realActivities.length === 0 ? (
-              <li className="py-8 text-center text-xs text-muted-foreground">
-                No recent brand activity.
+            {loadingInquiries ? (
+              Array.from({ length: 4 }).map((_, i) => (
+                <li key={i} className="flex gap-3">
+                  <Skeleton className="mt-1 size-8 shrink-0 rounded-xl" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-2.5 w-20" />
+                  </div>
+                </li>
+              ))
+            ) : realActivities.length === 0 ? (
+              <li className="py-8 text-center">
+                <p className="text-xs text-muted-foreground">No recent brand activity.</p>
+                <Button asChild size="sm" variant="outline" className="mt-3 rounded-xl">
+                  <Link to="/discover">Browse creators</Link>
+                </Button>
               </li>
             ) : (
               realActivities.slice(0, 5).map((n) => (
@@ -373,7 +458,7 @@ function Dashboard() {
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium">{n.title}</p>
+                    <p className="line-clamp-2 text-xs font-medium">{n.title}</p>
                     <p className="text-[10px] text-muted-foreground">{n.time}</p>
                   </div>
                 </li>
@@ -397,9 +482,14 @@ function Dashboard() {
         </Button>
       </div>
       <div className="mt-4">
-        {recommended.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border py-12 text-center text-xs text-muted-foreground">
-            No creators match criteria yet.
+        {loadingCreators ? (
+          <LoadingSkeleton rows={6} />
+        ) : recommended.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border py-12 text-center">
+            <p className="text-xs text-muted-foreground">No creators match criteria yet.</p>
+            <Button asChild size="sm" variant="outline" className="mt-3 rounded-xl">
+              <Link to="/discover">Explore marketplace</Link>
+            </Button>
           </div>
         ) : (
           <CreatorGrid creators={recommended} />

@@ -6,6 +6,16 @@ import { toast } from "sonner";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
 import { CampaignStatusBadge } from "@/components/business/common";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatMoney, useDisplayCurrency } from "@/data/mock";
+import type { CurrencyCode } from "@/lib/currency";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -40,10 +51,13 @@ export const Route = createFileRoute("/campaigns/$campaignId")({
       if (data && data.id) {
         return { campaign: data };
       }
-    } catch {
-      // Not found or unauthorized
+      throw notFound();
+    } catch (err: any) {
+      if (err?.response?.status === 404 || err?.status === 404) {
+        throw notFound();
+      }
+      throw err;
     }
-    throw notFound();
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
@@ -63,12 +77,17 @@ export const Route = createFileRoute("/campaigns/$campaignId")({
 });
 
 function CampaignDetail() {
-  useDisplayCurrency();
+  const displayCurrency = useDisplayCurrency();
   const { campaign: initialCampaign } = Route.useLoaderData();
   const { business } = useAuth();
   const [c, setC] = useState<CampaignData>(initialCampaign);
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [confirmBidAction, setConfirmBidAction] = useState<{
+    bidId: string;
+    creatorName: string;
+    status: "ACCEPTED" | "REJECTED";
+  } | null>(null);
 
   const budgetAmount = (c.total_budget_cents || 0) / 100 || c.budget || 0;
   const startDate = c.created_at ? c.created_at.split("T")[0] : "—";
@@ -264,8 +283,11 @@ function CampaignDetail() {
 
             <div className="grid gap-4 py-4">
               <div>
-                <Label className="text-xs font-medium">Campaign Title</Label>
+                <Label htmlFor="edit-camp-title" className="text-xs font-medium">
+                  Campaign Title
+                </Label>
                 <Input
+                  id="edit-camp-title"
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
@@ -274,9 +296,12 @@ function CampaignDetail() {
               </div>
 
               <div>
-                <Label className="text-xs font-medium">Cover Banner Image</Label>
+                <Label htmlFor="edit-camp-cover" className="text-xs font-medium">
+                  Cover Banner Image
+                </Label>
                 <div className="mt-1 flex items-center gap-2">
                   <Input
+                    id="edit-camp-cover"
                     value={editCoverImage}
                     onChange={(e) => setEditCoverImage(e.target.value)}
                     placeholder="https://... or upload image"
@@ -310,8 +335,11 @@ function CampaignDetail() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs font-medium">Budget ({c.currency || "INR"})</Label>
+                  <Label htmlFor="edit-camp-budget" className="text-xs font-medium">
+                    Budget ({(c.currency as CurrencyCode) || displayCurrency})
+                  </Label>
                   <Input
+                    id="edit-camp-budget"
                     type="number"
                     min={0}
                     value={editBudget}
@@ -320,8 +348,11 @@ function CampaignDetail() {
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-medium">Creator Slots</Label>
+                  <Label htmlFor="edit-camp-slots" className="text-xs font-medium">
+                    Creator Slots
+                  </Label>
                   <Input
+                    id="edit-camp-slots"
                     type="number"
                     min={1}
                     value={editCreatorsNeeded}
@@ -333,8 +364,11 @@ function CampaignDetail() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs font-medium">Location</Label>
+                  <Label htmlFor="edit-camp-location" className="text-xs font-medium">
+                    Location
+                  </Label>
                   <Input
+                    id="edit-camp-location"
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}
                     placeholder="City, Region or Remote"
@@ -342,8 +376,11 @@ function CampaignDetail() {
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-medium">Deadline</Label>
+                  <Label htmlFor="edit-camp-deadline" className="text-xs font-medium">
+                    Deadline
+                  </Label>
                   <Input
+                    id="edit-camp-deadline"
                     type="date"
                     value={editDeadline}
                     onChange={(e) => setEditDeadline(e.target.value)}
@@ -353,8 +390,11 @@ function CampaignDetail() {
               </div>
 
               <div>
-                <Label className="text-xs font-medium">Deliverables</Label>
+                <Label htmlFor="edit-camp-deliverables" className="text-xs font-medium">
+                  Deliverables
+                </Label>
                 <Input
+                  id="edit-camp-deliverables"
                   value={editDeliverables}
                   onChange={(e) => setEditDeliverables(e.target.value)}
                   placeholder="e.g. 2 Reels + 3 Stories"
@@ -363,8 +403,11 @@ function CampaignDetail() {
               </div>
 
               <div>
-                <Label className="text-xs font-medium">Creative Brief &amp; Objective</Label>
+                <Label htmlFor="edit-camp-brief" className="text-xs font-medium">
+                  Creative Brief &amp; Objective
+                </Label>
                 <Textarea
+                  id="edit-camp-brief"
                   rows={3}
                   value={editBrief}
                   onChange={(e) => setEditBrief(e.target.value)}
@@ -394,16 +437,16 @@ function CampaignDetail() {
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Status</p>
           <div className="mt-1.5">
-            <CampaignStatusBadge status={c.status as any} />
+            <CampaignStatusBadge status={c.status} />
           </div>
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Budget</p>
           <p className="mt-1 font-display text-lg font-semibold">
-            {formatMoney(budgetAmount, (c.currency as any) || "INR")}
+            {formatMoney(budgetAmount, (c.currency as CurrencyCode) || displayCurrency)}
           </p>
           <p className="text-xs text-muted-foreground">
-            {formatMoney(committedBudget, (c.currency as any) || "INR")} committed
+            {formatMoney(committedBudget, (c.currency as CurrencyCode) || displayCurrency)} committed
           </p>
         </div>
         <div>
@@ -422,7 +465,7 @@ function CampaignDetail() {
       </div>
 
       <Tabs defaultValue="creators" className="mt-6">
-        <TabsList className="h-11 overflow-x-auto rounded-xl">
+        <TabsList className="h-11 w-full justify-start overflow-x-auto rounded-xl">
           <TabsTrigger value="creators" className="rounded-lg">
             Applications ({applications.length})
           </TabsTrigger>
@@ -462,7 +505,7 @@ function CampaignDetail() {
                   ["Total applications", String(applications.length || c.applications_count || 0)],
                   ["Shortlisted", String(shortlistedApps.length)],
                   ["Accepted", String(acceptedApps.length)],
-                  ["Committed budget", formatMoney(committedBudget, (c.currency as any) || "INR")],
+                  ["Committed budget", formatMoney(committedBudget, (c.currency as CurrencyCode) || displayCurrency)],
                   ["Escrow status", c.escrow_status || "—"],
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between border-b border-border pb-2">
@@ -500,7 +543,7 @@ function CampaignDetail() {
                       {app.creator_photo || app.avatar ? (
                         <img
                           src={app.creator_photo || app.avatar}
-                          alt=""
+                          alt={app.creator_name || app.name || "Creator"}
                           className="size-12 rounded-xl object-cover"
                         />
                       ) : (
@@ -551,14 +594,14 @@ function CampaignDetail() {
                       <span className="font-display font-semibold text-sm text-foreground">
                         {formatMoney(
                           (app.proposed_fee_cents || 0) / 100 || app.fee || 0,
-                          (app.currency as any) || "INR",
+                          (app.currency as CurrencyCode) || displayCurrency,
                         )}
                       </span>
                     </div>
                   </div>
 
                   {/* Review Action Controls */}
-                  <div className="mt-4 pt-3 border-t border-border flex items-center gap-2 justify-end">
+                  <div className="mt-4 pt-3 border-t border-border flex flex-wrap items-center gap-2 justify-end">
                     {app.status === "ACCEPTED" ? (
                       <Button
                         asChild
@@ -566,46 +609,64 @@ function CampaignDetail() {
                         variant="default"
                         className="rounded-xl text-xs gap-1.5"
                       >
-                        <Link to="/messages">
+                        <Link to="/messages" search={{ creatorId: String(app.creator) }}>
                           <MessageSquare className="size-3.5" /> Open Collaboration Workspace
                         </Link>
                       </Button>
                     ) : (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={updateBidMutation.isPending}
-                          className="rounded-xl text-xs text-muted-foreground hover:text-destructive"
-                          onClick={() =>
-                            updateBidMutation.mutate({ bidId: app.id, status: "REJECTED" })
-                          }
-                        >
-                          <X className="size-3.5 mr-1" /> Decline
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={updateBidMutation.isPending}
-                          className="rounded-xl text-xs"
-                          onClick={() =>
-                            updateBidMutation.mutate({ bidId: app.id, status: "SHORTLISTED" })
-                          }
-                        >
-                          Shortlist
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="default"
-                          disabled={updateBidMutation.isPending}
-                          className="rounded-xl text-xs gap-1"
-                          onClick={() =>
-                            updateBidMutation.mutate({ bidId: app.id, status: "ACCEPTED" })
-                          }
-                        >
-                          <Check className="size-3.5 mr-1" /> Accept Proposal
-                        </Button>
-                      </>
+                      (() => {
+                        const isThisPending =
+                          updateBidMutation.isPending && updateBidMutation.variables?.bidId === app.id;
+                        const creatorLabel = app.creator_name || app.name || "this creator";
+                        return (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={isThisPending}
+                              className="rounded-xl text-xs text-muted-foreground hover:text-destructive"
+                              onClick={() =>
+                                setConfirmBidAction({
+                                  bidId: app.id,
+                                  creatorName: creatorLabel,
+                                  status: "REJECTED",
+                                })
+                              }
+                            >
+                              <X className="size-3.5 mr-1" /> Decline
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={isThisPending}
+                              className="rounded-xl text-xs"
+                              onClick={() =>
+                                updateBidMutation.mutate({ bidId: app.id, status: "SHORTLISTED" })
+                              }
+                            >
+                              Shortlist
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="default"
+                              disabled={isThisPending}
+                              className="rounded-xl text-xs gap-1"
+                              onClick={() =>
+                                setConfirmBidAction({
+                                  bidId: app.id,
+                                  creatorName: creatorLabel,
+                                  status: "ACCEPTED",
+                                })
+                              }
+                            >
+                              <Check className="size-3.5 mr-1" /> Accept Proposal
+                            </Button>
+                          </>
+                        );
+                      })()
                     )}
                   </div>
                 </div>
@@ -645,7 +706,7 @@ function CampaignDetail() {
                     <td className="px-5 py-3.5">
                       {formatMoney(
                         (app.proposed_fee_cents || 0) / 100 || app.fee || 0,
-                        (app.currency as any) || "INR",
+                        (app.currency as CurrencyCode) || displayCurrency,
                       )}
                     </td>
                     <td className="px-5 py-3.5">
@@ -698,7 +759,7 @@ function CampaignDetail() {
                       <p className="text-xs text-muted-foreground">@{app.creator_handle}</p>
                     </div>
                     <Button asChild size="sm" variant="outline" className="rounded-xl">
-                      <Link to="/messages">
+                      <Link to="/messages" search={{ creatorId: String(app.creator) }}>
                         <MessageSquare className="size-3.5" /> Open thread
                       </Link>
                     </Button>
@@ -716,21 +777,27 @@ function CampaignDetail() {
               Live distribution of creator bids received for this campaign
             </p>
             <div className="mt-4 h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={bidBreakdownData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="status" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis allowDecimals={false} stroke="var(--muted-foreground)" fontSize={12} />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      border: "1px solid var(--border)",
-                      background: "var(--card)",
-                    }}
-                  />
-                  <Bar dataKey="count" fill="var(--chart-1)" radius={[8, 8, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              {applications.length === 0 ? (
+                <div className="grid h-full place-items-center rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
+                  No applications yet to chart.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                  <BarChart data={bidBreakdownData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                    <XAxis dataKey="status" stroke="var(--muted-foreground)" fontSize={12} />
+                    <YAxis allowDecimals={false} stroke="var(--muted-foreground)" fontSize={12} />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: 12,
+                        border: "1px solid var(--border)",
+                        background: "var(--card)",
+                      }}
+                    />
+                    <Bar dataKey="count" fill="var(--chart-1)" radius={[8, 8, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
         </TabsContent>
@@ -743,6 +810,46 @@ function CampaignDetail() {
           </Link>
         </Button>
       </div>
+
+      <AlertDialog
+        open={Boolean(confirmBidAction)}
+        onOpenChange={(o) => !o && setConfirmBidAction(null)}
+      >
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmBidAction?.status === "ACCEPTED"
+                ? `Accept proposal from ${confirmBidAction.creatorName}?`
+                : `Decline proposal from ${confirmBidAction?.creatorName}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmBidAction?.status === "ACCEPTED"
+                ? "This will mark the creator as accepted and initialize a collaboration thread in Messages."
+                : "This creator's bid will be marked as declined."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={
+                confirmBidAction?.status === "REJECTED"
+                  ? "rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : "rounded-xl"
+              }
+              onClick={() => {
+                if (!confirmBidAction) return;
+                updateBidMutation.mutate({
+                  bidId: confirmBidAction.bidId,
+                  status: confirmBidAction.status,
+                });
+                setConfirmBidAction(null);
+              }}
+            >
+              {confirmBidAction?.status === "ACCEPTED" ? "Accept Proposal" : "Decline"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

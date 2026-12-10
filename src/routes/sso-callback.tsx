@@ -7,6 +7,15 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/sso-callback")({
+  head: () => ({
+    meta: [
+      { title: "Signing In — Influencers.com Business" },
+      {
+        name: "description",
+        content: "Completing single sign-on into the Influencers.com Business Suite.",
+      },
+    ],
+  }),
   validateSearch: (search: Record<string, unknown>): { code?: string | undefined } => ({
     code: typeof search["code"] === "string" ? search["code"] : undefined,
   }),
@@ -18,6 +27,7 @@ function BusinessSSOCallbackPage() {
   const navigate = useNavigate();
   const { refreshProfile } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -26,6 +36,7 @@ function BusinessSSOCallbackPage() {
         if (active) setError("Missing single-use sign-in code.");
         return;
       }
+      setError(null);
       try {
         const { data } = await apiClient.post<{
           access: string;
@@ -64,22 +75,36 @@ function BusinessSSOCallbackPage() {
     return () => {
       active = false;
     };
-  }, [code, navigate, refreshProfile]);
+  }, [code, navigate, refreshProfile, attempt]);
 
   return (
     <div className="grid min-h-screen place-items-center bg-background px-4">
-      <div className="w-full max-w-md rounded-2xl border bg-card p-8 text-center shadow-sm">
+      <div className="card-elevated w-full max-w-md p-8 text-center">
         {error ? (
           <div className="space-y-4">
             <AlertCircle className="mx-auto size-10 text-destructive" />
-            <h1 className="font-display text-2xl font-bold">SSO Sign-In Expired</h1>
+            <h1 className="font-display text-2xl font-bold">
+              {!code ? "Invalid Sign-In Link" : "SSO Sign-In Expired"}
+            </h1>
             <p className="text-sm text-muted-foreground">{error}</p>
-            <Button asChild className="w-full">
-              <Link to="/login">Sign in Manually</Link>
-            </Button>
+            <div className="flex flex-col gap-2">
+              {code && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full rounded-xl"
+                  onClick={() => setAttempt((a) => a + 1)}
+                >
+                  Retry Sign-In
+                </Button>
+              )}
+              <Button asChild className="w-full rounded-xl">
+                <Link to="/login">Sign in Manually</Link>
+              </Button>
+            </div>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div role="status" aria-live="polite" className="space-y-3">
             <Loader2 className="mx-auto size-8 animate-spin text-primary" />
             <h1 className="font-display text-2xl font-bold">Opening Business Suite…</h1>
             <p className="text-sm text-muted-foreground">

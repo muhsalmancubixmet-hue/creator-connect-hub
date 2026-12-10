@@ -1,8 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { zodValidator } from "@tanstack/zod-adapter";
 import {
+  AlertCircle,
   ArrowLeft,
   BadgeCheck,
   MessageSquare,
+  RefreshCw,
   Search,
   Send,
   ShieldAlert,
@@ -12,11 +15,14 @@ import {
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { AppShell } from "@/components/business/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import { useInquirySocket } from "@/lib/use-inquiry-socket";
@@ -27,7 +33,13 @@ import {
   sendBusinessInquiryMessage,
 } from "@/lib/business-api";
 
+const messagesSearchSchema = z.object({
+  creatorId: z.string().optional(),
+  inquiryId: z.string().optional(),
+});
+
 export const Route = createFileRoute("/messages")({
+  validateSearch: zodValidator(messagesSearchSchema),
   head: () => ({
     meta: [
       { title: "Messages — Influencers.com Business" },
@@ -62,6 +74,7 @@ const QUICK_TEMPLATES = [
 ];
 
 function Messages() {
+  const { creatorId: searchCreatorId, inquiryId: searchInquiryId } = Route.useSearch();
   const { business } = useAuth();
   const queryClient = useQueryClient();
 
@@ -75,17 +88,43 @@ function Messages() {
   const pendingWsBodyRef = useRef<string | null>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { data: inquiries = [], isLoading: loadingInquiries } = useQuery({
+  const {
+    data: inquiries = [],
+    isLoading: loadingInquiries,
+    isError: errorInquiries,
+    refetch: refetchInquiries,
+  } = useQuery({
     queryKey: ["business-inquiries"],
     queryFn: getBusinessInquiries,
     refetchInterval: 5000,
   });
 
   useEffect(() => {
-    if (inquiries.length > 0 && !activeId && inquiries[0]) {
+    if (inquiries.length === 0) return;
+    if (searchInquiryId) {
+      const matchById = inquiries.find((i) => String(i.id) === String(searchInquiryId));
+      if (matchById) {
+        setActiveId(matchById.id);
+        setMobileOpen(true);
+        return;
+      }
+    }
+    if (searchCreatorId) {
+      const matchByCreator = inquiries.find(
+        (i) =>
+          String(i.creator_id) === String(searchCreatorId) ||
+          String(i.creator_handle) === String(searchCreatorId),
+      );
+      if (matchByCreator) {
+        setActiveId(matchByCreator.id);
+        setMobileOpen(true);
+        return;
+      }
+    }
+    if (!activeId && inquiries[0]) {
       setActiveId(inquiries[0].id);
     }
-  }, [inquiries, activeId]);
+  }, [inquiries, activeId, searchCreatorId, searchInquiryId]);
 
   const activeInquiry = inquiries.find((i) => i.id === activeId) || inquiries[0] || null;
 
@@ -147,7 +186,12 @@ function Messages() {
     },
   });
 
-  const { data: messages = [], isLoading: loadingMessages } = useQuery({
+  const {
+    data: messages = [],
+    isLoading: loadingMessages,
+    isError: errorMessages,
+    refetch: refetchMessages,
+  } = useQuery({
     queryKey: ["business-inquiry-messages", activeInquiry?.id],
     queryFn: async () => {
       if (!activeInquiry) return [];
@@ -261,6 +305,8 @@ function Messages() {
         </div>
         {inquiries.length > 0 && (
           <span
+            role="status"
+            aria-live="polite"
             className={cn(
               "inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-xs font-medium",
               isConnected
@@ -279,7 +325,7 @@ function Messages() {
         )}
       </div>
 
-      <div className="card-elevated grid h-[calc(100vh-14rem)] min-h-[520px] grid-cols-1 overflow-hidden lg:grid-cols-[320px_1fr]">
+      <div className="card-elevated grid min-h-[420px] h-[calc(100dvh-15rem)] lg:h-[calc(100vh-14rem)] grid-cols-1 overflow-hidden lg:grid-cols-[320px_1fr]">
         {/* Left Sidebar: Conversations List */}
         <div
           className={cn(
@@ -293,19 +339,44 @@ function Messages() {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                aria-label="Search conversations"
                 placeholder="Search conversations"
                 className="h-10 rounded-xl pl-9 text-xs"
               />
             </div>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto">
-            {loadingInquiries && (
-              <div className="p-4 text-center text-xs text-muted-foreground">
-                Loading conversations...
+            {errorInquiries && (
+              <div className="p-6 text-center space-y-2">
+                <AlertCircle className="mx-auto size-6 text-destructive" />
+                <p className="text-xs text-muted-foreground">Could not load conversations.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="rounded-xl text-xs"
+                  onClick={() => void refetchInquiries()}
+                >
+                  <RefreshCw className="size-3.5" /> Retry
+                </Button>
               </div>
             )}
 
-            {!loadingInquiries && filteredInquiries.length === 0 && (
+            {loadingInquiries && (
+              <div className="space-y-2 p-3">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 p-2">
+                    <Skeleton className="size-11 shrink-0 rounded-xl" />
+                    <div className="flex-1 space-y-1.5">
+                      <Skeleton className="h-3.5 w-32" />
+                      <Skeleton className="h-3 w-44" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!loadingInquiries && !errorInquiries && filteredInquiries.length === 0 && (
               <div className="p-8 text-center">
                 <MessageSquare className="mx-auto size-8 text-muted-foreground/50" />
                 <p className="mt-2 text-xs font-medium text-muted-foreground">
@@ -334,6 +405,7 @@ function Messages() {
                 return (
                   <button
                     key={cv.id}
+                    type="button"
                     onClick={() => {
                       setActiveId(cv.id);
                       setMobileOpen(true);
@@ -405,11 +477,13 @@ function Messages() {
           ) : (
             <>
               {/* Header */}
-              <div className="flex items-center gap-3 border-b border-border px-4 py-3 bg-card/40">
+              <div className="flex items-center gap-2.5 border-b border-border px-3 py-3 sm:px-4 bg-card/40">
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
-                  className="rounded-xl lg:hidden"
+                  aria-label="Back to conversations"
+                  className="shrink-0 rounded-xl lg:hidden"
                   onClick={() => setMobileOpen(false)}
                 >
                   <ArrowLeft className="size-4" />
@@ -419,27 +493,27 @@ function Messages() {
                     activeInquiry.creator_avatar ||
                     `https://ui-avatars.com/api/?name=${encodeURIComponent(activeInquiry.creator_name)}&background=E0F2FE&color=0369A1&bold=true`
                   }
-                  alt=""
-                  className="size-10 rounded-xl object-cover"
+                  alt={activeInquiry.creator_name}
+                  className="size-10 shrink-0 rounded-xl object-cover"
                 />
                 <div className="min-w-0 flex-1">
                   <Link
                     to="/creators/$creatorId"
                     params={{ creatorId: activeInquiry.creator_id }}
-                    className="inline-flex items-center gap-1 text-sm font-semibold hover:text-primary"
+                    className="inline-flex max-w-full items-center gap-1 text-sm font-semibold hover:text-primary"
                   >
-                    {activeInquiry.creator_name}
-                    <BadgeCheck className="size-3.5 text-primary" />
+                    <span className="truncate">{activeInquiry.creator_name}</span>
+                    <BadgeCheck className="size-3.5 shrink-0 text-primary" />
                   </Link>
                   <p className="truncate text-xs text-muted-foreground">
-                    @{activeInquiry.creator_handle} · Budget: {activeInquiry.budget}
+                    @{activeInquiry.creator_handle} · {activeInquiry.budget}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                   <Badge
                     variant="outline"
                     className={cn(
-                      "rounded-full text-xs font-semibold",
+                      "hidden rounded-full text-xs font-semibold sm:inline-flex",
                       activeInquiry.status === "ACCEPTED"
                         ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
                         : "border-primary/20 bg-primary/10 text-primary",
@@ -454,7 +528,8 @@ function Messages() {
                       to="/creators/$creatorId"
                       params={{ creatorId: activeInquiry.creator_id }}
                     >
-                      View Profile
+                      <span className="sm:hidden">Profile</span>
+                      <span className="hidden sm:inline">View Profile</span>
                     </Link>
                   </Button>
                 </div>
@@ -478,13 +553,31 @@ function Messages() {
                   <p className="mt-1 text-xs font-semibold text-primary">{activeInquiry.budget}</p>
                 </div>
 
+                {errorMessages && (
+                  <div className="py-6 text-center space-y-2">
+                    <p className="text-xs text-destructive">Failed to load messages.</p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="rounded-xl text-xs"
+                      onClick={() => void refetchMessages()}
+                    >
+                      <RefreshCw className="size-3.5" /> Retry
+                    </Button>
+                  </div>
+                )}
+
                 {loadingMessages && (
-                  <div className="py-8 text-center text-xs text-muted-foreground">
-                    Loading message history...
+                  <div className="space-y-3 py-4">
+                    <Skeleton className="h-12 w-3/5 rounded-2xl" />
+                    <Skeleton className="ml-auto h-12 w-2/5 rounded-2xl" />
+                    <Skeleton className="h-12 w-1/2 rounded-2xl" />
                   </div>
                 )}
 
                 {!loadingMessages &&
+                  !errorMessages &&
                   messages.map((m) => {
                     const isMe = (m as any).is_me ?? m.is_from_business ?? !m.is_from_creator;
                     return (
@@ -540,6 +633,7 @@ function Messages() {
                   {QUICK_TEMPLATES.map((t) => (
                     <button
                       key={t.label}
+                      type="button"
                       onClick={() => setDraft(t.text)}
                       className="shrink-0 rounded-full border border-border px-3 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary hover:text-primary"
                     >
@@ -548,8 +642,10 @@ function Messages() {
                   ))}
                 </div>
                 <div className="flex items-end gap-2">
-                  <Input
+                  <Textarea
+                    rows={1}
                     value={draft}
+                    aria-label={`Message ${activeInquiry.creator_name}`}
                     onChange={(e) => handleDraftChange(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
@@ -559,12 +655,14 @@ function Messages() {
                     }}
                     placeholder={`Reply to ${activeInquiry.creator_name}…`}
                     className={cn(
-                      "h-11 rounded-xl text-xs",
+                      "min-h-[44px] max-h-32 resize-none rounded-xl py-3 text-xs",
                       contactGuard.isBlocked && "border-destructive focus-visible:ring-destructive",
                     )}
                     disabled={sendMutation.isPending || sendingWs}
                   />
                   <Button
+                    type="button"
+                    aria-label="Send message"
                     className="rounded-xl"
                     onClick={handleSend}
                     disabled={

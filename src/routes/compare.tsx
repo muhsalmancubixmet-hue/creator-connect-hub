@@ -1,6 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
-import { BadgeCheck, Download, GitCompareArrows, MessageSquare, Loader2 } from "lucide-react";
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Download,
+  GitCompareArrows,
+  Loader2,
+  MessageSquare,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 
@@ -39,6 +48,7 @@ function escapeCsvCell(value: string): string {
 
 function Compare() {
   useDisplayCurrency();
+  const navigate = useNavigate();
   const { ids } = Route.useSearch();
   const idList = ids
     ? ids
@@ -48,22 +58,39 @@ function Compare() {
         .slice(0, 4)
     : [];
 
-  const { data: selected = [], isLoading } = useQuery<Creator[]>({
+  const { data: compareResult, isLoading, refetch } = useQuery<{
+    creators: Creator[];
+    failedCount: number;
+  }>({
     queryKey: ["compare-creators", idList],
     queryFn: async () => {
-      if (idList.length === 0) return [];
+      if (idList.length === 0) return { creators: [], failedCount: 0 };
       const results = await Promise.allSettled(
         idList.map(async (id) => {
           const detail = await getCreatorDetail(id);
           return mapBackendCreatorToCreator(detail);
         }),
       );
-      return results
+      const creators = results
         .filter((r): r is PromiseFulfilledResult<Creator> => r.status === "fulfilled")
         .map((r) => r.value);
+      const failedCount = results.filter((r) => r.status === "rejected").length;
+      return { creators, failedCount };
     },
     enabled: idList.length > 0,
   });
+
+  const selected = compareResult?.creators ?? [];
+  const failedCount = compareResult?.failedCount ?? 0;
+
+  const handleRemoveCreator = (idToRemove: string) => {
+    const remaining = idList.filter((id) => id !== idToRemove);
+    void navigate({
+      to: "/compare",
+      search: { ids: remaining.join(",") },
+      replace: true,
+    });
+  };
 
   const rows: {
     label: string;
@@ -178,6 +205,28 @@ function Compare() {
         }
       />
 
+      {failedCount > 0 && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
+        >
+          <span className="inline-flex items-center gap-2 text-foreground">
+            <AlertTriangle className="size-4 shrink-0 text-amber-600" />
+            {failedCount} {failedCount === 1 ? "creator profile" : "creator profiles"} could not be
+            loaded.
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-xl"
+            onClick={() => void refetch()}
+          >
+            <RefreshCw className="size-3.5" /> Retry
+          </Button>
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex h-64 items-center justify-center">
           <Loader2 className="size-6 animate-spin text-primary" />
@@ -186,12 +235,23 @@ function Compare() {
       ) : selected.length === 0 ? (
         <EmptyState
           icon={<GitCompareArrows className="size-5" />}
-          title="No creators selected"
-          description="Tick the Compare box on creator cards in Discover to build a comparison."
+          title={failedCount > 0 ? "Could not load selected creators" : "No creators selected"}
+          description={
+            failedCount > 0
+              ? "Please retry or select creators again from Discover."
+              : "Tick the Compare box on creator cards in Discover to build a comparison."
+          }
           action={
-            <Button asChild className="rounded-xl">
-              <Link to="/discover">Discover influencers</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {failedCount > 0 && (
+                <Button variant="outline" className="rounded-xl" onClick={() => void refetch()}>
+                  <RefreshCw className="size-4" /> Retry
+                </Button>
+              )}
+              <Button asChild className="rounded-xl">
+                <Link to="/discover">Discover influencers</Link>
+              </Button>
+            </div>
           }
         />
       ) : (
@@ -199,11 +259,26 @@ function Compare() {
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr>
-                <th className="w-44 px-5 py-5 text-left align-bottom text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <th
+                  scope="col"
+                  className="sticky left-0 z-10 w-44 border-r border-border bg-card px-5 py-5 text-left align-bottom text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                >
                   Metric
                 </th>
                 {selected.map((c) => (
-                  <th key={c.id} className="border-l border-border px-5 py-5 text-left">
+                  <th
+                    key={c.id}
+                    scope="col"
+                    className="relative border-l border-border px-5 py-5 text-left align-top"
+                  >
+                    <button
+                      type="button"
+                      aria-label={`Remove ${c.name} from comparison`}
+                      onClick={() => handleRemoveCreator(c.id)}
+                      className="absolute right-3 top-3 grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    >
+                      <X className="size-4" />
+                    </button>
                     <img
                       src={c.avatar}
                       alt={c.name}
@@ -226,7 +301,14 @@ function Compare() {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.label} className={i % 2 ? "bg-secondary/40" : ""}>
-                  <td className="px-5 py-3.5 font-medium text-muted-foreground">{r.label}</td>
+                  <th
+                    scope="row"
+                    className={`sticky left-0 z-10 border-r border-border px-5 py-3.5 text-left font-medium text-muted-foreground ${
+                      i % 2 ? "bg-secondary" : "bg-card"
+                    }`}
+                  >
+                    {r.label}
+                  </th>
                   {selected.map((c) => (
                     <td key={c.id} className="border-l border-border px-5 py-3.5">
                       {r.render(c)}

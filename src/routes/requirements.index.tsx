@@ -1,12 +1,28 @@
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarDays, FileText, MapPin, Plus, Users } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarDays,
+  FileText,
+  MapPin,
+  Plus,
+  RefreshCw,
+  Search,
+  Users,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
+import {
+  CampaignStatusBadge,
+  EmptyState,
+  LoadingSkeleton,
+} from "@/components/business/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { formatMoney, useDisplayCurrency } from "@/data/mock";
-import { getBusinessRequirements, type RequirementData } from "@/lib/business-api";
+import { getBusinessRequirements } from "@/lib/business-api";
 
 export const Route = createFileRoute("/requirements/")({
   head: () => ({
@@ -45,17 +61,7 @@ export function RequirementCard({ id, requirement }: { id?: string; requirement?
       className="card-elevated hover-lift flex flex-col p-5"
     >
       <div className="flex items-center justify-between">
-        <Badge
-          className={
-            r.status === "Published" || r.status === "OPEN"
-              ? "rounded-full bg-success/15 text-success"
-              : r.status === "Draft"
-                ? "rounded-full bg-secondary text-secondary-foreground"
-                : "rounded-full bg-destructive/10 text-destructive"
-          }
-        >
-          {r.status}
-        </Badge>
+        <CampaignStatusBadge status={r.status} />
         <span className="text-xs text-muted-foreground">{applications} applications</span>
       </div>
       <h3 className="mt-3 font-display text-base font-semibold">{r.title}</h3>
@@ -87,12 +93,51 @@ export function RequirementCard({ id, requirement }: { id?: string; requirement?
   );
 }
 
+const STATUS_FILTERS = [
+  { key: "ALL", label: "All" },
+  { key: "OPEN", label: "Open" },
+  { key: "DRAFT", label: "Draft" },
+  { key: "CLOSED", label: "Closed" },
+] as const;
+
 function Requirements() {
   useDisplayCurrency();
-  const { data: apiReqs = [], isLoading } = useQuery({
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]["key"]>("ALL");
+
+  const {
+    data: apiReqs = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["business-requirements"],
     queryFn: getBusinessRequirements,
   });
+
+  const filteredReqs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return apiReqs.filter((r) => {
+      const upper = String(r.status || "").toUpperCase();
+      if (statusFilter === "OPEN" && upper !== "OPEN" && upper !== "PUBLISHED") return false;
+      if (statusFilter === "DRAFT" && upper !== "DRAFT") return false;
+      if (
+        statusFilter === "CLOSED" &&
+        upper !== "CLOSED" &&
+        upper !== "CANCELLED" &&
+        upper !== "ARCHIVED"
+      )
+        return false;
+      if (q) {
+        const hay = [r.title, r.description, r.location_text, ...(r.deliverables || [])]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [apiReqs, search, statusFilter]);
 
   return (
     <AppShell>
@@ -126,10 +171,49 @@ function Requirements() {
         </Button>
       </div>
 
-      {isLoading ? (
-        <div className="py-12 text-center text-sm text-muted-foreground">
-          Loading requirements...
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {STATUS_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={statusFilter === f.key}
+              onClick={() => setStatusFilter(f.key)}
+              className={`rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
+                statusFilter === f.key
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-border bg-card text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search requirements"
+            placeholder="Search requirements..."
+            className="h-9 rounded-xl pl-9"
+          />
+        </div>
+      </div>
+
+      {isError ? (
+        <EmptyState
+          icon={<AlertCircle className="size-5 text-destructive" />}
+          title="Could not load requirements"
+          description="There was a problem loading your requirements. Please try again."
+          action={
+            <Button className="rounded-xl" onClick={() => void refetch()}>
+              <RefreshCw className="size-4" /> Retry
+            </Button>
+          }
+        />
+      ) : isLoading ? (
+        <LoadingSkeleton rows={6} />
       ) : apiReqs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-12 text-center">
           <FileText className="mx-auto size-10 text-muted-foreground/40" />
@@ -145,9 +229,26 @@ function Requirements() {
             </Button>
           </div>
         </div>
+      ) : filteredReqs.length === 0 ? (
+        <EmptyState
+          title="No requirements match your filter"
+          description="Try clearing the search query or switching status filter."
+          action={
+            <Button
+              variant="outline"
+              className="rounded-xl"
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("ALL");
+              }}
+            >
+              Clear filters
+            </Button>
+          }
+        />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {apiReqs.map((r: any) => (
+          {filteredReqs.map((r: any) => (
             <RequirementCard key={r.id} requirement={r} />
           ))}
         </div>

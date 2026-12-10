@@ -1,12 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Bell, CheckCheck } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AlertCircle, Bell, CheckCheck, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
+import { EmptyState } from "@/components/business/common";
 import { NotificationItem } from "@/components/business/NotificationItem";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
   getBusinessNotifications,
@@ -66,7 +68,12 @@ function Notifications() {
   const [tab, setTab] = useState<"all" | "unread">("all");
   const queryClient = useQueryClient();
 
-  const { data: rawNotifications = [], isLoading } = useQuery<BusinessNotificationItem[]>({
+  const {
+    data: rawNotifications = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<BusinessNotificationItem[]>({
     queryKey: ["business-notifications"],
     queryFn: getBusinessNotifications,
   });
@@ -76,15 +83,26 @@ function Notifications() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["business-notifications"] });
     },
+    onError: () => {
+      toast.error("Failed to mark notification as read.");
+    },
   });
 
   const markAllReadMutation = useMutation({
     mutationFn: async (unreadIds: string[]) => {
-      await Promise.allSettled(unreadIds.map((id) => markBusinessNotificationRead(id)));
+      const results = await Promise.allSettled(
+        unreadIds.map((id) => markBusinessNotificationRead(id)),
+      );
+      if (results.some((r) => r.status === "rejected")) {
+        throw new Error("Failed to mark all notifications as read");
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["business-notifications"] });
       toast.success("All notifications marked as read");
+    },
+    onError: () => {
+      toast.error("Failed to mark all notifications as read.");
     },
   });
 
@@ -137,6 +155,8 @@ function Notifications() {
         {(["all", "unread"] as const).map((t) => (
           <button
             key={t}
+            type="button"
+            aria-pressed={tab === t}
             onClick={() => setTab(t)}
             className={cn(
               "rounded-full border px-4 py-1.5 text-sm font-medium capitalize transition-colors",
@@ -147,7 +167,14 @@ function Notifications() {
           >
             {t}
             {t === "unread" && unreadItems.length > 0 && (
-              <span className="ml-1.5 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold">
+              <span
+                className={cn(
+                  "ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+                  tab === t
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-primary/15 text-primary",
+                )}
+              >
                 {unreadItems.length}
               </span>
             )}
@@ -155,24 +182,53 @@ function Notifications() {
         ))}
       </div>
 
-      <div className="card-elevated divide-y divide-border overflow-hidden">
-        {isLoading ? (
-          <div className="p-12 text-center text-xs text-muted-foreground">
-            Loading notifications...
-          </div>
-        ) : list.length === 0 ? (
-          <div className="p-12 text-center text-xs text-muted-foreground">
-            <Bell className="mx-auto size-8 text-muted-foreground/30 mb-2" />
-            No {tab === "unread" ? "unread " : ""}notifications right now.
-          </div>
-        ) : (
-          list.map((n) => (
-            <div key={n.id} onClick={() => handleItemClick(n)} className="cursor-pointer">
-              <NotificationItem notification={n} />
+      {isError ? (
+        <EmptyState
+          icon={<AlertCircle className="size-5 text-destructive" />}
+          title="Could not load notifications"
+          description="There was a problem fetching your notifications. Please try again."
+          action={
+            <Button className="rounded-xl" onClick={() => void refetch()}>
+              <RefreshCw className="size-4" /> Retry
+            </Button>
+          }
+        />
+      ) : (
+        <div className="card-elevated divide-y divide-border overflow-hidden">
+          {isLoading ? (
+            <div className="space-y-3 p-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 py-2">
+                  <Skeleton className="size-9 shrink-0 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-56" />
+                    <Skeleton className="h-3 w-80 max-w-full" />
+                  </div>
+                </div>
+              ))}
             </div>
-          ))
-        )}
-      </div>
+          ) : list.length === 0 ? (
+            <div className="p-12 text-center text-xs text-muted-foreground">
+              <Bell className="mx-auto mb-2 size-8 text-muted-foreground/30" />
+              <p>No {tab === "unread" ? "unread " : ""}notifications right now.</p>
+              <Button asChild variant="outline" size="sm" className="mt-4 rounded-xl">
+                <Link to="/discover">Discover creators</Link>
+              </Button>
+            </div>
+          ) : (
+            list.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => handleItemClick(n)}
+                className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <NotificationItem notification={n} />
+              </button>
+            ))
+          )}
+        </div>
+      )}
     </AppShell>
   );
 }

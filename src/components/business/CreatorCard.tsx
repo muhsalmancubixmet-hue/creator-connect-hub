@@ -33,6 +33,7 @@ export function CreatorCard({
   match?: number | undefined;
 }) {
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(Boolean((creator as { is_saved?: boolean }).is_saved));
 
   const handleToggleSave = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -40,6 +41,7 @@ export function CreatorCard({
     setSaving(true);
     try {
       const res = await toggleCreatorShortlist(creator.id);
+      setSaved(res.is_saved);
       toast.success(
         res.detail ||
           (res.is_saved
@@ -52,6 +54,9 @@ export function CreatorCard({
       setSaving(false);
     }
   };
+
+  const displayName = creator.name?.trim() || "Creator";
+  const initial = displayName[0]?.toUpperCase() || "C";
 
   return (
     <article
@@ -88,12 +93,20 @@ export function CreatorCard({
 
       <div className="-mt-9 flex flex-1 flex-col px-5 pb-5">
         <Avatar className="size-16 rounded-2xl border-4 border-card shadow-soft">
-          <AvatarImage src={creator.avatar} alt={creator.name} />
-          <AvatarFallback className="rounded-2xl">{creator.name[0]}</AvatarFallback>
+          <AvatarImage src={creator.avatar} alt={displayName} />
+          <AvatarFallback className="rounded-2xl">{initial}</AvatarFallback>
         </Avatar>
 
         <div className="mt-3 flex items-center gap-1.5">
-          <h3 className="truncate font-display text-base font-semibold">{creator.name}</h3>
+          <h3 className="min-w-0 truncate font-display text-base font-semibold">
+            <Link
+              to="/creators/$creatorId"
+              params={{ creatorId: creator.id }}
+              className="hover:text-primary transition-colors"
+            >
+              {displayName}
+            </Link>
+          </h3>
           {creator.verified && <BadgeCheck className="size-4 shrink-0 text-primary" />}
         </div>
         <p className="text-xs text-muted-foreground">{creator.handle}</p>
@@ -160,18 +173,30 @@ export function CreatorCard({
             </Link>
           </Button>
           <Button
+            type="button"
             size="sm"
             variant="outline"
-            className="rounded-xl"
+            className={cn(
+              "rounded-xl",
+              saved && "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
+            )}
             disabled={saving}
             onClick={handleToggleSave}
-            title="Save to shortlist"
+            aria-pressed={saved}
+            aria-label={
+              saved
+                ? `Remove ${displayName} from shortlist`
+                : `Save ${displayName} to shortlist`
+            }
+            title={saved ? "Saved to shortlist" : "Save to shortlist"}
           >
-            <Bookmark className="size-4" />
-            <span className="sr-only sm:not-sr-only">{saving ? "..." : "Save"}</span>
+            <Bookmark className={cn("size-4", saved && "fill-current")} />
+            <span className="sr-only sm:not-sr-only">
+              {saving ? "..." : saved ? "Saved" : "Save"}
+            </span>
           </Button>
           <Button asChild size="sm" variant="outline" className="rounded-xl">
-            <Link to="/messages">
+            <Link to="/messages" search={{ creatorId: creator.id }}>
               <MessageSquare className="size-4" />
               <span className="sr-only sm:not-sr-only">Contact</span>
             </Link>

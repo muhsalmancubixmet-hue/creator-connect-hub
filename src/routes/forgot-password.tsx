@@ -12,21 +12,34 @@ const CREATOR_HUB_URL = (
 ).replace(/\/+$/, "");
 
 export const Route = createFileRoute("/forgot-password")({
+  head: () => ({
+    meta: [
+      { title: "Reset Password — Influencers.com Business" },
+      {
+        name: "description",
+        content: "Request a password reset link for your Influencers.com Business Suite account.",
+      },
+    ],
+  }),
   component: BusinessForgotPasswordPage,
 });
 
 function BusinessForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = email.trim();
-    if (!clean.includes("@")) {
-      toast.error("Please enter a valid business email address.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      const msg = "Please enter a valid business email address.";
+      setEmailError(msg);
+      toast.error(msg);
       return;
     }
+    setEmailError(null);
 
     setLoading(true);
     try {
@@ -82,16 +95,16 @@ function BusinessForgotPasswordPage() {
                 reset link valid for 15 minutes.
               </p>
               <div className="flex flex-col gap-2 pt-2">
-                <Button variant="outline" onClick={() => setSubmitted(false)}>
+                <Button variant="outline" className="rounded-xl" onClick={() => setSubmitted(false)}>
                   Try another email
                 </Button>
-                <Button asChild>
+                <Button asChild className="rounded-xl">
                   <Link to="/login">Back to Sign In</Link>
                 </Button>
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
                 <Label htmlFor="reset-email" className="text-xs font-medium">
                   Official Business Email
@@ -101,13 +114,23 @@ function BusinessForgotPasswordPage() {
                   <Input
                     id="reset-email"
                     type="email"
+                    autoComplete="email"
                     required
+                    aria-invalid={Boolean(emailError)}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (emailError) setEmailError(null);
+                    }}
                     placeholder="name@company.com"
                     className="rounded-xl pl-9"
                   />
                 </div>
+                {emailError && (
+                  <p role="alert" className="mt-1.5 text-xs text-destructive">
+                    {emailError}
+                  </p>
+                )}
               </div>
 
               <Button type="submit" disabled={loading} className="w-full rounded-xl" size="lg">

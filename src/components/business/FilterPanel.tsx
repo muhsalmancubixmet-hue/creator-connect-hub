@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -443,9 +444,10 @@ export function FilterDrawer(props: {
   taxonomyLocations?: TaxonomyLocation[];
   taxonomyCategories?: TaxonomyCategory[];
 }) {
+  const [open, setOpen] = useState(false);
   const active = countActive(props.filters);
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button variant="outline" className="rounded-xl lg:hidden">
           <SlidersHorizontal className="size-4" />
@@ -455,13 +457,30 @@ export function FilterDrawer(props: {
           )}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="h-[88vh] rounded-t-3xl p-0">
-        <SheetHeader className="border-b border-border px-5 py-4">
+      <SheetContent side="bottom" className="flex h-[88vh] flex-col rounded-t-3xl p-0">
+        <SheetHeader className="shrink-0 border-b border-border px-5 py-4">
           <SheetTitle className="font-display">Filter creators</SheetTitle>
         </SheetHeader>
-        <ScrollArea className="h-[calc(88vh-8rem)] px-5 py-4">
+        <ScrollArea className="min-h-0 flex-1 px-5 py-4">
           <FilterPanel {...props} />
         </ScrollArea>
+        <div className="flex shrink-0 items-center gap-3 border-t border-border bg-background px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1 rounded-xl"
+            onClick={props.onReset}
+          >
+            Reset
+          </Button>
+          <Button
+            type="button"
+            className="flex-1 rounded-xl"
+            onClick={() => setOpen(false)}
+          >
+            Show results
+          </Button>
+        </div>
       </SheetContent>
     </Sheet>
   );

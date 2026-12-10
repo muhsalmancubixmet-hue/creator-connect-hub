@@ -5,6 +5,17 @@ import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
+import { CampaignStatusBadge } from "@/components/business/common";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,10 +47,13 @@ export const Route = createFileRoute("/requirements/$requirementId")({
       if (data && data.id) {
         return { requirement: data };
       }
-    } catch {
-      // Not found or unauthorized
+      throw notFound();
+    } catch (err: any) {
+      if (err?.response?.status === 404 || err?.status === 404) {
+        throw notFound();
+      }
+      throw err;
     }
-    throw notFound();
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
@@ -70,6 +84,7 @@ function RequirementDetail() {
 
   const [r, setR] = useState<RequirementData>(initialRequirement);
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const minBudgetVal =
     r.min_budget_cents !== undefined ? r.min_budget_cents / 100 : r.min_budget || 0;
@@ -141,7 +156,11 @@ function RequirementDetail() {
       return;
     }
     const minB = Math.max(0, Number(editMinBudget) || 0);
-    const maxB = Math.max(minB, Number(editMaxBudget) || minB);
+    const maxB = Math.max(0, Number(editMaxBudget) || 0);
+    if (maxB < minB) {
+      toast.error("Max budget must be greater than or equal to min budget.");
+      return;
+    }
     updateMutation.mutate({
       title: editTitle.trim(),
       description: editDescription.trim(),
@@ -194,9 +213,10 @@ function RequirementDetail() {
               )}
             </Button>
             <Button
+              type="button"
               variant="destructive"
               className="rounded-xl"
-              onClick={() => deleteMutation.mutate()}
+              onClick={() => setDeleteConfirmOpen(true)}
               disabled={deleteMutation.isPending}
             >
               <Trash2 className="size-4" /> {deleteMutation.isPending ? "Deleting..." : "Delete"}
@@ -219,15 +239,7 @@ function RequirementDetail() {
                 {r.location_text ? ` · ${r.location_text}` : ""}
               </p>
             </div>
-            <Badge
-              className={
-                isClosed
-                  ? "ml-auto rounded-full bg-secondary text-secondary-foreground"
-                  : "ml-auto rounded-full bg-success/15 text-success"
-              }
-            >
-              {r.status}
-            </Badge>
+            <CampaignStatusBadge status={r.status} className="ml-auto" />
           </div>
 
           <p className="mt-5 text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">
@@ -322,7 +334,9 @@ function RequirementDetail() {
             </div>
             <div className="flex justify-between border-b border-border pb-2">
               <dt className="text-muted-foreground">Status</dt>
-              <dd className="font-semibold">{r.status}</dd>
+              <dd className="font-semibold">
+                <CampaignStatusBadge status={r.status} />
+              </dd>
             </div>
             <div className="flex justify-between border-b border-border pb-2">
               <dt className="text-muted-foreground">Currency</dt>
@@ -340,6 +354,91 @@ function RequirementDetail() {
           </Button>
         </div>
       </div>
+
+      <div className="mt-6 card-elevated p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-semibold">Applicants &amp; Proposals</h2>
+            <p className="text-xs text-muted-foreground">
+              Creator pitches submitted for this requirement.
+            </p>
+          </div>
+          <Badge variant="secondary" className="rounded-full">
+            {r.applications_count || 0}{" "}
+            {(r.applications_count || 0) === 1 ? "proposal" : "proposals"}
+          </Badge>
+        </div>
+
+        {Array.isArray((r as any).applications) && (r as any).applications.length > 0 ? (
+          <div className="mt-4 space-y-3">
+            {((r as any).applications as any[]).map((app, idx) => (
+              <div
+                key={app.id || idx}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border p-4"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-sm">
+                    {app.creator_name || app.creator_handle || "Creator"}
+                  </p>
+                  {app.pitch && (
+                    <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{app.pitch}</p>
+                  )}
+                </div>
+                {app.creator_id && (
+                  <Button asChild size="sm" variant="outline" className="rounded-xl">
+                    <Link to="/messages" search={{ creatorId: String(app.creator_id) }}>
+                      Message
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (r.applications_count || 0) > 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-border p-6 text-center">
+            <p className="text-sm font-medium">
+              {r.applications_count}{" "}
+              {r.applications_count === 1 ? "creator has" : "creators have"} applied to this brief
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Continue discussions and negotiate deliverables in your creator inbox.
+            </p>
+            <Button asChild size="sm" variant="outline" className="mt-3 rounded-xl">
+              <Link to="/messages">Open Messages</Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-2xl border border-dashed border-border p-6 text-center">
+            <p className="text-sm text-muted-foreground">
+              No proposals yet. Invite matching creators from Discover to speed up responses.
+            </p>
+            <Button asChild size="sm" variant="outline" className="mt-3 rounded-xl">
+              <Link to="/discover">Find Matching Creators</Link>
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this requirement?</AlertDialogTitle>
+            <AlertDialogDescription>
+              &ldquo;{r.title}&rdquo; will be permanently removed and creators will no longer be
+              able to apply.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => deleteMutation.mutate()}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">

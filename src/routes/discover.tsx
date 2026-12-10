@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import {
+  AlertCircle,
   BookmarkPlus,
   ChevronLeft,
   ChevronRight,
@@ -8,9 +9,11 @@ import {
   GitCompareArrows,
   LayoutGrid,
   Map as MapIcon,
+  RefreshCw,
   Search,
   SearchX,
   SplitSquareHorizontal,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +29,7 @@ import {
 } from "@/lib/business-api";
 import { AppShell, PageHeader } from "@/components/business/AppShell";
 import { CreatorGrid } from "@/components/business/CreatorCard";
-import { EmptyState } from "@/components/business/common";
+import { EmptyState, LoadingSkeleton } from "@/components/business/common";
 import {
   applyFilters,
   BUDGET_MAX_USD,
@@ -136,6 +139,12 @@ function Discover() {
   const [view, setView] = useState<"list" | "map" | "split">("split");
   const [focusId, setFocusId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setView("list");
+    }
+  }, []);
+
   // Save search dialog
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
@@ -192,7 +201,12 @@ function Discover() {
     [filters.cities, filters.regions, filters.countries, filters.near],
   );
 
-  const { data: discoverResponse, isLoading } = useQuery({
+  const {
+    data: discoverResponse,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: [
       "creators",
       filters.query,
@@ -320,9 +334,20 @@ function Discover() {
               <Input
                 value={filters.query}
                 onChange={(e) => handleFiltersChange({ ...filters, query: e.target.value })}
+                aria-label="Search creators"
                 placeholder="Search by name, category, location, keyword or service"
-                className="h-11 rounded-xl border-transparent bg-secondary/60 pl-9"
+                className="h-11 rounded-xl border-transparent bg-secondary/60 pl-9 pr-9"
               />
+              {filters.query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => handleFiltersChange({ ...filters, query: "" })}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
             <FilterDrawer
               filters={filters}
@@ -359,7 +384,7 @@ function Discover() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-11 w-[168px] rounded-xl">
+              <SelectTrigger aria-label="Sort creators" className="h-11 w-[168px] rounded-xl">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -378,10 +403,10 @@ function Discover() {
                 "Searching creators…"
               ) : (
                 <>
-                  <span className="font-semibold text-foreground">{results.length}</span> creators
-                  shown
+                  Showing <span className="font-semibold text-foreground">{results.length}</span>{" "}
+                  {results.length === 1 ? "creator" : "creators"}
                   {discoverResponse?.count && discoverResponse.count > results.length
-                    ? ` (${discoverResponse.count} total)`
+                    ? ` of ${discoverResponse.count}`
                     : ""}
                 </>
               )}
@@ -414,7 +439,15 @@ function Discover() {
                 automatically.
               </p>
               {focusId && results.find((c) => c.id === focusId) && (
-                <div className="mt-3 max-w-sm">
+                <div className="relative mt-3 max-w-sm">
+                  <button
+                    type="button"
+                    aria-label="Close creator preview"
+                    onClick={() => setFocusId(null)}
+                    className="absolute right-2.5 top-2.5 z-10 grid size-7 place-items-center rounded-full bg-card/90 text-muted-foreground shadow-soft backdrop-blur hover:text-foreground"
+                  >
+                    <X className="size-4" />
+                  </button>
                   <CreatorCard creator={results.find((c) => c.id === focusId)!} />
                 </div>
               )}
@@ -422,14 +455,27 @@ function Discover() {
           )}
 
           <div className={view === "map" ? "hidden" : "mt-4"}>
-            {results.length ? (
+            {isError ? (
+              <EmptyState
+                icon={<AlertCircle className="size-5 text-destructive" />}
+                title="Could not load creators"
+                description="There was a problem fetching creators. Please try again."
+                action={
+                  <Button className="rounded-xl" onClick={() => void refetch()}>
+                    <RefreshCw className="size-4" /> Retry
+                  </Button>
+                }
+              />
+            ) : isLoading ? (
+              <LoadingSkeleton rows={6} />
+            ) : results.length ? (
               <CreatorGrid
                 creators={results}
                 selectable
                 selectedIds={selected}
                 onSelect={toggleSelect}
               />
-            ) : !isLoading ? (
+            ) : (
               <EmptyState
                 icon={<SearchX className="size-5" />}
                 title="No creators match these filters"
@@ -440,7 +486,7 @@ function Discover() {
                   </Button>
                 }
               />
-            ) : null}
+            )}
           </div>
 
           {(discoverResponse?.hasNext || page > 1) && (
@@ -500,8 +546,15 @@ function Discover() {
                   className="mt-1.5 rounded-xl"
                 />
               </div>
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                <Checkbox checked={saveNotify} onCheckedChange={(v) => setSaveNotify(Boolean(v))} />
+              <label
+                htmlFor="save-search-notify"
+                className="flex cursor-pointer items-center gap-2.5 text-sm"
+              >
+                <Checkbox
+                  id="save-search-notify"
+                  checked={saveNotify}
+                  onCheckedChange={(v) => setSaveNotify(Boolean(v))}
+                />
                 <span>Notify me when new creators match</span>
               </label>
             </div>

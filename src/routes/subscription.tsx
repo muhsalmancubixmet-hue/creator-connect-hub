@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Sparkles, Loader2, ShieldCheck, Mail, PhoneCall } from "lucide-react";
+import { AlertCircle, Check, Sparkles, Loader2, ShieldCheck, Mail, PhoneCall, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
+import { EmptyState, LoadingSkeleton } from "@/components/business/common";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,13 +61,16 @@ function Subscription() {
   const [subscription, setSubscription] = useState<UserSubscriptionResponse | null>(null);
   const [backendPlans, setBackendPlans] = useState<PlanItem[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [sendingReceipt, setSendingReceipt] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [salesOpen, setSalesOpen] = useState(false);
 
   const loadBillingData = useCallback(async () => {
     setLoadingData(true);
+    setLoadError(false);
     try {
       const [plansRes, subRes] = await Promise.allSettled([
         billingApi.getPlans("BUSINESS"),
@@ -65,6 +79,8 @@ function Subscription() {
 
       if (plansRes.status === "fulfilled" && Array.isArray(plansRes.value)) {
         setBackendPlans(plansRes.value);
+      } else {
+        setLoadError(true);
       }
 
       if (subRes.status === "fulfilled" && subRes.value) {
@@ -72,6 +88,7 @@ function Subscription() {
       }
     } catch (err) {
       console.warn("Could not load billing data:", err);
+      setLoadError(true);
     } finally {
       setLoadingData(false);
     }
@@ -146,7 +163,7 @@ function Subscription() {
           contact: business?.contact_phone || "",
         },
         theme: {
-          color: "#6366f1",
+          color: "#0d9488",
         },
         modal: {
           ondismiss: function () {
@@ -240,38 +257,55 @@ function Subscription() {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            className="rounded-xl"
-            disabled={sendingReceipt || !isPaidActive}
-            onClick={handleSendReceipt}
-          >
-            {sendingReceipt ? (
-              <span className="inline-flex items-center gap-2">
-                <Loader2 className="size-4 animate-spin" /> Emailing Invoice...
-              </span>
-            ) : (
-              "Email billing receipt"
-            )}
-          </Button>
-          {isPaidActive && !subscription?.cancel_at_period_end && (
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant="ghost"
-              className="rounded-xl text-destructive hover:text-destructive"
-              disabled={cancelling}
-              onClick={handleCancelSubscription}
+              variant="outline"
+              className="rounded-xl"
+              disabled={sendingReceipt || !isPaidActive}
+              title={!isPaidActive ? "Available on active paid subscriptions" : undefined}
+              onClick={handleSendReceipt}
             >
-              {cancelling ? "Cancelling..." : "Cancel subscription"}
+              {sendingReceipt ? (
+                <span className="inline-flex items-center gap-2">
+                  <Loader2 className="size-4 animate-spin" /> Emailing Invoice...
+                </span>
+              ) : (
+                "Email billing receipt"
+              )}
             </Button>
+            {isPaidActive && !subscription?.cancel_at_period_end && (
+              <Button
+                variant="ghost"
+                className="rounded-xl text-destructive hover:text-destructive"
+                disabled={cancelling}
+                onClick={() => setCancelConfirmOpen(true)}
+              >
+                {cancelling ? "Cancelling..." : "Cancel subscription"}
+              </Button>
+            )}
+          </div>
+          {!isPaidActive && (
+            <p className="text-[11px] text-muted-foreground">
+              Billing receipts are available for active paid subscriptions.
+            </p>
           )}
         </div>
       </div>
 
       {loadingData ? (
-        <div className="flex h-48 items-center justify-center">
-          <Loader2 className="size-6 animate-spin text-primary" />
-        </div>
+        <LoadingSkeleton rows={3} />
+      ) : loadError ? (
+        <EmptyState
+          icon={<AlertCircle className="size-5 text-destructive" />}
+          title="Could not load subscription plans"
+          description="There was a problem loading billing plans. Please try again."
+          action={
+            <Button className="rounded-xl" onClick={() => void loadBillingData()}>
+              <RefreshCw className="size-4" /> Retry
+            </Button>
+          }
+        />
       ) : backendPlans.length === 0 ? (
         <div className="card-elevated p-8 text-center text-sm text-muted-foreground">
           No subscription plans are currently published. Contact{" "}
@@ -402,6 +436,27 @@ function Subscription() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel your {activePlan} subscription?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Auto-renewal will be turned off. Your paid access will continue until the end of the
+              current billing period.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Keep plan</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => void handleCancelSubscription()}
+            >
+              Cancel subscription
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

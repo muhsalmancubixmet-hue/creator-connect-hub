@@ -60,10 +60,24 @@ const emptyForm: BusinessFormState = {
   logo: "",
 };
 
+function formatVerificationStatus(status?: string | null): string {
+  if (!status) return "";
+  const key = status.trim().toUpperCase();
+  if (key === "VERIFIED") return "Verified";
+  if (key === "PENDING" || key === "PENDING_VERIFICATION") return "Pending Verification";
+  if (key === "UNVERIFIED") return "Unverified";
+  if (key === "REJECTED") return "Rejected";
+  return status.replace(/[_-]+/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function BusinessProfile() {
   const queryClient = useQueryClient();
   const { business, refreshProfile } = useAuth();
   const [form, setForm] = useState<BusinessFormState>(emptyForm);
+  const [isDirty, setIsDirty] = useState(false);
+  const [errors, setErrors] = useState<
+    Partial<Record<"name" | "handle" | "website" | "email", string>>
+  >({});
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -89,10 +103,22 @@ function BusinessProfile() {
         phone: business.contact_phone || "",
         logo: business.logo_url || "",
       });
+      setIsDirty(false);
+      setErrors({});
     }
   }, [business]);
 
-  const set = (k: keyof BusinessFormState, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: keyof BusinessFormState, v: string) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    setIsDirty(true);
+    if (k === "name" || k === "handle" || k === "website" || k === "email") {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[k];
+        return next;
+      });
+    }
+  };
 
   const handleUploadLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -113,7 +139,43 @@ function BusinessProfile() {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const nextErrors: typeof errors = {};
+    if (!form.name.trim()) {
+      nextErrors.name = "Business name is required.";
+    }
+    if (form.handle.trim() && !/^[a-zA-Z0-9._-]{2,40}$/.test(form.handle.trim())) {
+      nextErrors.handle = "Handle must be 2–40 characters (letters, numbers, ., _, -).";
+    }
+    let normalizedWebsite = form.website.trim();
+    if (normalizedWebsite) {
+      const candidate =
+        normalizedWebsite.startsWith("http://") || normalizedWebsite.startsWith("https://")
+          ? normalizedWebsite
+          : `https://${normalizedWebsite}`;
+      try {
+        const parsed = new URL(candidate);
+        if (!parsed.hostname.includes(".")) {
+          nextErrors.website = "Enter a valid website URL (e.g. https://yourbrand.com).";
+        } else {
+          normalizedWebsite = parsed.href;
+        }
+      } catch {
+        nextErrors.website = "Enter a valid website URL (e.g. https://yourbrand.com).";
+      }
+    }
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      nextErrors.email = "Enter a valid contact email address.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error(Object.values(nextErrors)[0] || "Please check the highlighted fields.");
+      return;
+    }
+    setErrors({});
+
     setSaving(true);
     try {
       const updated = await updateBusinessProfile({
@@ -121,7 +183,7 @@ function BusinessProfile() {
         ...(form.handle.trim() ? { handle: form.handle.trim() } : {}),
         business_type: form.type.trim(),
         about: form.description.trim(),
-        website: form.website.trim(),
+        website: normalizedWebsite,
         location: form.location.trim(),
         contact_name: form.contactPerson.trim(),
         contact_email: form.email.trim(),
@@ -130,9 +192,10 @@ function BusinessProfile() {
       } as Partial<BusinessProfileData>);
       queryClient.setQueryData(BUSINESS_PROFILE_QUERY_KEY, updated);
       await refreshProfile();
+      setIsDirty(false);
       toast.success("Business profile updated successfully!");
-    } catch (e: any) {
-      toast.error("Failed to update profile: " + (e?.response?.data?.detail || e.message));
+    } catch (err: any) {
+      toast.error("Failed to update profile: " + (err?.response?.data?.detail || err.message));
     } finally {
       setSaving(false);
     }
@@ -146,13 +209,30 @@ function BusinessProfile() {
         title="Business Profile"
         subtitle="This is what creators see when you contact them."
         actions={
-          <Button disabled={saving} className="rounded-xl" onClick={handleSave}>
-            <Save className="size-4" /> {saving ? "Saving..." : "Save changes"}
-          </Button>
+          <div className="flex items-center gap-2.5">
+            {isDirty && (
+              <Badge variant="secondary" className="rounded-full text-xs">
+                Unsaved changes
+              </Badge>
+            )}
+            <Button
+              type="submit"
+              form="business-profile-form"
+              disabled={saving}
+              className="rounded-xl"
+            >
+              <Save className="size-4" /> {saving ? "Saving..." : "Save changes"}
+            </Button>
+          </div>
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+      <form
+        id="business-profile-form"
+        onSubmit={handleSave}
+        noValidate
+        className="grid gap-6 xl:grid-cols-[1.4fr_1fr]"
+      >
         <div className="card-elevated p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2 flex items-center gap-4">
@@ -200,21 +280,34 @@ function BusinessProfile() {
               <Label htmlFor="name">Business name</Label>
               <Input
                 id="name"
+                required
+                aria-invalid={Boolean(errors.name)}
                 value={form.name}
                 onChange={(e) => set("name", e.target.value)}
                 placeholder="Your company or brand name"
                 className="mt-1.5 rounded-xl"
               />
+              {errors.name && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.name}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="handle">Public @handle (for mentions &amp; Collabs)</Label>
               <Input
                 id="handle"
+                aria-invalid={Boolean(errors.handle)}
                 placeholder="your_brand_handle"
                 value={form.handle}
                 onChange={(e) => set("handle", e.target.value.replace(/^@/, ""))}
                 className="mt-1.5 rounded-xl"
               />
+              {errors.handle && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.handle}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="type">Business type</Label>
@@ -251,11 +344,17 @@ function BusinessProfile() {
               <Label htmlFor="web">Website</Label>
               <Input
                 id="web"
+                aria-invalid={Boolean(errors.website)}
                 value={form.website}
                 onChange={(e) => set("website", e.target.value)}
                 placeholder="https://yourbrand.com"
                 className="mt-1.5 rounded-xl"
               />
+              {errors.website && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.website}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="contact">Contact person</Label>
@@ -272,11 +371,17 @@ function BusinessProfile() {
               <Input
                 id="email"
                 type="email"
+                aria-invalid={Boolean(errors.email)}
                 value={form.email}
                 onChange={(e) => set("email", e.target.value)}
                 placeholder="contact@yourbrand.com"
                 className="mt-1.5 rounded-xl"
               />
+              {errors.email && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.email}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="phone">Phone</Label>
@@ -296,7 +401,7 @@ function BusinessProfile() {
             <span>Public business profile preview</span>
             {business?.verification_status && (
               <Badge variant="secondary" className="rounded-full text-[11px]">
-                {business.verification_status}
+                {formatVerificationStatus(business.verification_status)}
               </Badge>
             )}
           </div>
@@ -310,7 +415,8 @@ function BusinessProfile() {
             </h2>
             {form.handle && <p className="text-xs text-muted-foreground">@{form.handle}</p>}
             <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Building2 className="size-4" /> {form.type || "Business category not set"}
+              <Building2 className="size-4 shrink-0" />{" "}
+              {form.type || "Business category not set"}
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
               {form.description || "Add a brand description so creators understand your campaigns."}
@@ -318,28 +424,38 @@ function BusinessProfile() {
             <dl className="mt-4 space-y-2 text-sm text-muted-foreground">
               {form.location && (
                 <div className="flex items-center gap-2">
-                  <MapPin className="size-4 shrink-0" /> {form.location}
+                  <MapPin className="size-4 shrink-0" />
+                  <span className="min-w-0 truncate">{form.location}</span>
                 </div>
               )}
               {form.website && (
                 <div className="flex items-center gap-2">
-                  <Globe className="size-4 shrink-0" /> {form.website}
+                  <Globe className="size-4 shrink-0" />
+                  <span className="min-w-0 break-all">{form.website}</span>
                 </div>
               )}
               {form.email && (
                 <div className="flex items-center gap-2">
-                  <Mail className="size-4 shrink-0" /> {form.email}
+                  <Mail className="size-4 shrink-0" />
+                  <span className="min-w-0 break-all">{form.email}</span>
                 </div>
               )}
               {form.phone && (
                 <div className="flex items-center gap-2">
-                  <Phone className="size-4 shrink-0" /> {form.phone}
+                  <Phone className="size-4 shrink-0" />
+                  <span className="min-w-0 truncate">{form.phone}</span>
                 </div>
               )}
             </dl>
           </div>
         </div>
-      </div>
+
+        <div className="xl:hidden">
+          <Button type="submit" disabled={saving} size="lg" className="w-full rounded-xl">
+            <Save className="size-4" /> {saving ? "Saving..." : "Save changes"}
+          </Button>
+        </div>
+      </form>
     </AppShell>
   );
 }

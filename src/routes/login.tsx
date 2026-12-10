@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   Mail,
@@ -38,6 +40,15 @@ function getSafeRedirect(raw?: unknown): string {
 }
 
 export const Route = createFileRoute("/login")({
+  head: () => ({
+    meta: [
+      { title: "Sign In — Influencers.com Business" },
+      {
+        name: "description",
+        content: "Sign in or register your brand account in the Influencers.com Business Suite.",
+      },
+    ],
+  }),
   component: LoginPage,
 });
 
@@ -51,6 +62,8 @@ function LoginPage() {
   );
   const [loading, setLoading] = useState(false);
   const [portalMismatch, setPortalMismatch] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   // MFA OTP challenge states
   const [mfaToken, setMfaToken] = useState<string | null>(null);
@@ -109,6 +122,7 @@ function LoginPage() {
   const handleMfaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mfaToken || !otpCode.trim()) return;
+    setFormError(null);
     setLoading(true);
     try {
       await verifyMfa(mfaToken, otpCode.trim(), email);
@@ -116,8 +130,9 @@ function LoginPage() {
       const destination = getSafeRedirect(search?.redirect);
       navigate({ to: destination as any });
     } catch (err: any) {
-      const errorMsg = extractAuthError(err);
-      toast.error(errorMsg || "Invalid verification code. Please try again.");
+      const errorMsg = extractAuthError(err) || "Invalid verification code. Please try again.";
+      setFormError(errorMsg);
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -126,6 +141,7 @@ function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setPortalMismatch(null);
+    setFormError(null);
     setLoading(true);
 
     try {
@@ -155,8 +171,10 @@ function LoginPage() {
       const destination = getSafeRedirect(search?.redirect);
       navigate({ to: destination as any });
     } catch (err: any) {
-      const errorMsg = extractAuthError(err);
-      toast.error(errorMsg || "Authentication failed. Please verify credentials.");
+      const errorMsg =
+        extractAuthError(err) || "Authentication failed. Please verify credentials.";
+      setFormError(errorMsg);
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -198,6 +216,15 @@ function LoginPage() {
                 </button>
               </div>
               <form onSubmit={handleMfaSubmit} className="mt-5 space-y-4">
+                {formError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+                  >
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                    <span>{formError}</span>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground leading-relaxed">{mfaDetail}</p>
                 <div>
                   <Label htmlFor="otpCode" className="text-xs font-medium">
@@ -245,7 +272,12 @@ function LoginPage() {
                 <div className="flex rounded-lg bg-secondary/80 p-0.5">
                   <button
                     type="button"
-                    onClick={() => setMode("login")}
+                    aria-pressed={mode === "login"}
+                    onClick={() => {
+                      setMode("login");
+                      setPortalMismatch(null);
+                      setFormError(null);
+                    }}
                     className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
                       mode === "login"
                         ? "bg-card text-foreground shadow-xs"
@@ -256,7 +288,12 @@ function LoginPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMode("signup")}
+                    aria-pressed={mode === "signup"}
+                    onClick={() => {
+                      setMode("signup");
+                      setPortalMismatch(null);
+                      setFormError(null);
+                    }}
                     className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
                       mode === "signup"
                         ? "bg-card text-foreground shadow-xs"
@@ -269,6 +306,15 @@ function LoginPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+                {formError && !portalMismatch && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+                  >
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                    <span>{formError}</span>
+                  </div>
+                )}
                 {portalMismatch && (
                   <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs space-y-2.5">
                     <div className="flex items-start gap-2 text-foreground">
@@ -295,6 +341,7 @@ function LoginPage() {
                         <Building2 className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                           id="companyName"
+                          autoComplete="organization"
                           required
                           value={companyName}
                           onChange={(e) => setCompanyName(e.target.value)}
@@ -312,6 +359,7 @@ function LoginPage() {
                         <User className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                           id="contactName"
+                          autoComplete="name"
                           required
                           value={contactName}
                           onChange={(e) => setContactName(e.target.value)}
@@ -345,6 +393,7 @@ function LoginPage() {
                     <Input
                       id="email"
                       type="email"
+                      autoComplete="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -372,14 +421,23 @@ function LoginPage() {
                     <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="password"
-                      type="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={mode === "login" ? "current-password" : "new-password"}
                       required
                       minLength={mode === "signup" ? 8 : 1}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="rounded-xl pl-9"
+                      className="rounded-xl pl-9 pr-10"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
                   </div>
                   {mode === "signup" && (
                     <p className="mt-1 text-[11px] text-muted-foreground">

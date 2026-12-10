@@ -23,6 +23,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -94,9 +95,14 @@ const mobileNav = [
   { to: "/shortlists", label: "Saved", icon: Bookmark },
 ] as const;
 
-function Brand() {
+function Brand({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <Link to="/" className="flex items-center gap-2.5 px-2">
+    <Link
+      to="/"
+      onClick={onNavigate}
+      aria-label="Influencers.com Business Suite Home"
+      className="flex items-center gap-2.5 px-2"
+    >
       <span className="grid size-9 place-items-center rounded-xl gradient-primary text-primary-foreground shadow-soft">
         <Sparkles className="size-4.5" />
       </span>
@@ -122,7 +128,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const unreadMessagesCount = unreadData?.unread_count ?? 0;
 
   return (
-    <nav className="space-y-1">
+    <nav aria-label="Primary navigation" className="space-y-1">
       {nav.map((item) => {
         const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
         const Icon = item.icon;
@@ -132,6 +138,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             key={item.to}
             to={item.to}
             onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             className={cn(
               "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
               active
@@ -153,7 +160,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function PlanCard() {
+function PlanCard({ onNavigate }: { onNavigate?: () => void }) {
   const { business } = useAuth();
   const planName = business?.subscription_plan || "Free";
   return (
@@ -161,7 +168,9 @@ function PlanCard() {
       <p className="text-xs font-semibold uppercase tracking-wide text-primary">{planName}</p>
       <p className="mt-1 text-sm text-muted-foreground">Active workspace plan</p>
       <Button asChild size="sm" className="mt-3 w-full rounded-xl">
-        <Link to="/subscription">Manage plan</Link>
+        <Link to="/subscription" onClick={onNavigate}>
+          Manage plan
+        </Link>
       </Button>
     </div>
   );
@@ -184,6 +193,7 @@ function Sidebar() {
 }
 
 function NotificationsBell() {
+  const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const { data: notificationsList = [] } = useQuery<BusinessNotificationItem[]>({
     queryKey: ["business-notifications"],
@@ -196,22 +206,32 @@ function NotificationsBell() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["business-notifications"] });
     },
+    onError: () => {
+      toast.error("Failed to mark notification as read.");
+    },
   });
 
   const markAllMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.allSettled(ids.map((id) => markBusinessNotificationRead(id)));
+      const results = await Promise.allSettled(ids.map((id) => markBusinessNotificationRead(id)));
+      if (results.some((r) => r.status === "rejected")) {
+        throw new Error("Some notifications could not be marked as read");
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["business-notifications"] });
+    },
+    onError: () => {
+      toast.error("Failed to mark all notifications as read.");
     },
   });
 
   const unreadItems = notificationsList.filter((n) => !n.is_read);
   const unread = unreadItems.length;
+  const unreadLabel = unread > 99 ? "99+" : unread;
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -221,13 +241,13 @@ function NotificationsBell() {
         >
           <Bell className="size-5" />
           {unread > 0 && (
-            <span className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-accent text-[10px] font-semibold text-accent-foreground">
-              {unread}
+            <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-accent-foreground">
+              {unreadLabel}
             </span>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[360px] rounded-2xl p-0">
+      <PopoverContent align="end" className="w-[calc(100vw-2rem)] sm:w-[360px] rounded-2xl p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <p className="font-display text-sm font-semibold">Notifications</p>
           <div className="flex items-center gap-3">
@@ -241,7 +261,11 @@ function NotificationsBell() {
                 <CheckCheck className="size-3.5" /> Mark all read
               </button>
             )}
-            <Link to="/notifications" className="text-xs font-medium text-primary hover:underline">
+            <Link
+              to="/notifications"
+              onClick={() => setOpen(false)}
+              className="text-xs font-medium text-primary hover:underline"
+            >
               View all
             </Link>
           </div>
@@ -304,7 +328,11 @@ function ProfileMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex items-center gap-2 rounded-xl border border-border bg-card py-1.5 pl-1.5 pr-2.5 transition-colors hover:bg-secondary">
+        <button
+          type="button"
+          aria-label="Account menu"
+          className="flex items-center gap-2 rounded-xl border border-border bg-card py-1.5 pl-1.5 pr-2.5 transition-colors hover:bg-secondary"
+        >
           <Avatar className="size-7 rounded-lg">
             <AvatarImage src={logo} alt={name} />
             <AvatarFallback className="rounded-lg text-xs">{initials}</AvatarFallback>
@@ -352,31 +380,41 @@ function ProfileMenu() {
 function Header() {
   const [query, setQuery] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const navigate = useNavigate();
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-xl lg:px-6">
-      <Sheet>
+      <Sheet open={navOpen} onOpenChange={setNavOpen}>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="icon" className="rounded-xl lg:hidden">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Open navigation menu"
+            className="rounded-xl lg:hidden"
+          >
             <Menu className="size-5" />
           </Button>
         </SheetTrigger>
         <SheetContent side="left" className="w-[280px] bg-sidebar p-0">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <div className="flex h-16 items-center border-b border-sidebar-border px-4">
-            <Brand />
+            <Brand onNavigate={() => setNavOpen(false)} />
           </div>
           <ScrollArea className="h-[calc(100vh-4rem)] px-3 py-4">
-            <NavLinks />
+            <NavLinks onNavigate={() => setNavOpen(false)} />
             <div className="mt-4">
-              <PlanCard />
+              <PlanCard onNavigate={() => setNavOpen(false)} />
             </div>
           </ScrollArea>
         </SheetContent>
       </Sheet>
 
-      <Link to="/" className="lg:hidden">
+      <Link
+        to="/"
+        aria-label="Influencers.com Business Suite Home"
+        className="lg:hidden"
+      >
         <span className="grid size-9 place-items-center rounded-xl gradient-primary text-primary-foreground">
           <Sparkles className="size-4.5" />
         </span>
@@ -403,8 +441,14 @@ function Header() {
       </form>
 
       <div className="ml-auto flex items-center gap-1.5">
-        <Button variant="ghost" size="icon" className="rounded-xl md:hidden" asChild>
-          <Link to="/discover">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Search creators"
+          className="rounded-xl md:hidden"
+          asChild
+        >
+          <Link to="/discover" aria-label="Search creators">
             <Search className="size-5" />
           </Link>
         </Button>
@@ -468,7 +512,10 @@ function Header() {
 function BottomNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+    <nav
+      aria-label="Mobile navigation"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+    >
       <div className="grid grid-cols-5">
         {mobileNav.map((item) => {
           const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
@@ -477,6 +524,7 @@ function BottomNav() {
             <Link
               key={item.to}
               to={item.to}
+              aria-current={active ? "page" : undefined}
               className={cn(
                 "flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
                 active ? "text-primary" : "text-muted-foreground",
@@ -500,7 +548,7 @@ function CurrencySwitcher() {
         aria-label="Display currency"
         className="h-9 w-[76px] rounded-xl text-xs font-medium"
       >
-        <span>{currency}</span>
+        <SelectValue>{currency}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {CURRENCY_CODES.map((c) => (

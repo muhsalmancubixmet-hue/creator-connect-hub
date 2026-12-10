@@ -27,7 +27,7 @@ function NotFoundComponent() {
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
           </Link>
@@ -70,14 +70,18 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
             : "Something went wrong on our end. You can try refreshing or head back home."}
         </p>
         {error?.message && !isDynamicImportError && (
-          <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-left">
-            <p className="font-mono text-xs font-medium text-destructive break-words">
-              {error.message}
+          <details className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-left">
+            <summary className="cursor-pointer text-xs font-medium text-destructive">
+              Technical details
+            </summary>
+            <p className="mt-2 font-mono text-xs text-destructive break-words">
+              {String(error.message).replace(/<[^>]*>/g, "").slice(0, 240)}
             </p>
-          </div>
+          </details>
         )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
+            type="button"
             onClick={() => {
               if (isDynamicImportError && typeof window !== "undefined") {
                 window.location.reload();
@@ -86,13 +90,13 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
                 reset();
               }
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             {isDynamicImportError ? "Reload page" : "Try again"}
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex items-center justify-center rounded-xl border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             Go home
           </a>
@@ -173,11 +177,9 @@ function AuthGate({ isPublic }: { isPublic: boolean }) {
 
   if (isLoading || !isAuthenticated) {
     return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <span
-          className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent"
-          aria-label="Authenticating business account..."
-        />
+      <div role="status" className="grid min-h-screen place-items-center bg-background">
+        <span className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <span className="sr-only">Authenticating business account...</span>
       </div>
     );
   }
@@ -210,7 +212,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AuthGate isPublic={isPublic} />
-        <Toaster position="top-right" richColors />
+        <Toaster position="bottom-right" richColors closeButton />
       </AuthProvider>
     </QueryClientProvider>
   );

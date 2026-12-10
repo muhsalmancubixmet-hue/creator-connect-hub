@@ -8,6 +8,15 @@ import { Label } from "@/components/ui/label";
 import { confirmPasswordReset, verifyPasswordResetToken } from "@/lib/business-api";
 
 export const Route = createFileRoute("/reset-password")({
+  head: () => ({
+    meta: [
+      { title: "Create New Password — Influencers.com Business" },
+      {
+        name: "description",
+        content: "Set a new password for your Influencers.com Business Suite account.",
+      },
+    ],
+  }),
   component: BusinessResetPasswordPage,
 });
 
@@ -16,6 +25,7 @@ function BusinessResetPasswordPage() {
   const [token, setToken] = useState("");
   const [checking, setChecking] = useState(true);
   const [tokenError, setTokenError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -34,6 +44,8 @@ function BusinessResetPasswordPage() {
     }
 
     let active = true;
+    setChecking(true);
+    setTokenError("");
     void verifyPasswordResetToken(raw)
       .then(() => {
         if (active) setChecking(false);
@@ -49,7 +61,7 @@ function BusinessResetPasswordPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryCount]);
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,10 +124,20 @@ function BusinessResetPasswordPage() {
               </div>
               <p className="text-sm font-medium text-foreground">{tokenError}</p>
               <div className="flex flex-col gap-2 pt-2">
-                <Button asChild>
+                {token.length >= 16 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={() => setRetryCount((c) => c + 1)}
+                  >
+                    Retry verification
+                  </Button>
+                )}
+                <Button asChild className="rounded-xl">
                   <Link to="/forgot-password">Request a new reset link</Link>
                 </Button>
-                <Button variant="ghost" asChild>
+                <Button variant="ghost" asChild className="rounded-xl">
                   <Link to="/login">Back to Sign In</Link>
                 </Button>
               </div>
@@ -131,8 +153,10 @@ function BusinessResetPasswordPage() {
                   <Input
                     id="new-password"
                     type={showPass ? "text" : "password"}
+                    autoComplete="new-password"
                     required
                     minLength={8}
+                    aria-invalid={newPassword.length > 0 && newPassword.length < 8}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Minimum 8 characters"
@@ -147,6 +171,11 @@ function BusinessResetPasswordPage() {
                     {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
+                {newPassword.length > 0 && newPassword.length < 8 && (
+                  <p role="alert" className="mt-1 text-xs text-destructive">
+                    Password must be at least 8 characters.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -158,14 +187,21 @@ function BusinessResetPasswordPage() {
                   <Input
                     id="confirm-password"
                     type={showPass ? "text" : "password"}
+                    autoComplete="new-password"
                     required
                     minLength={8}
+                    aria-invalid={confirmPassword.length > 0 && confirmPassword !== newPassword}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
                     className="rounded-xl pl-9"
                   />
                 </div>
+                {confirmPassword.length > 0 && confirmPassword !== newPassword && (
+                  <p role="alert" className="mt-1 text-xs text-destructive">
+                    Passwords do not match.
+                  </p>
+                )}
               </div>
 
               <Button type="submit" disabled={submitting} className="w-full rounded-xl" size="lg">

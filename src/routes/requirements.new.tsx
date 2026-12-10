@@ -107,28 +107,59 @@ function NewRequirement() {
     instructions: "",
   });
 
-  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
-  const toggle = (k: "platforms" | "deliverables", v: string) =>
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (k === "title") delete next.title;
+      if (k === "description") delete next.description;
+      if (k === "minBudget" || k === "maxBudget") delete next.budget;
+      if (k === "startDate" || k === "deadline") delete next.dates;
+      return next;
+    });
+  };
+  const toggle = (k: "platforms" | "deliverables", v: string) => {
     setForm((f) => ({
       ...f,
       [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v],
     }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[k];
+      return next;
+    });
+  };
 
   const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<
+    Partial<Record<"title" | "description" | "platforms" | "deliverables" | "budget" | "dates", string>>
+  >({});
 
-  const handlePublish = async () => {
-    if (!form.title.trim()) {
-      toast.error("Please enter a requirement title.");
-      return;
-    }
-    if (!form.description.trim()) {
-      toast.error("Please enter a description for creators.");
-      return;
-    }
+  const handlePublish = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const nextErrors: typeof errors = {};
+    if (!form.title.trim()) nextErrors.title = "Please enter a requirement title.";
+    if (!form.description.trim())
+      nextErrors.description = "Please enter a description for creators.";
+    if (form.platforms.length === 0) nextErrors.platforms = "Select at least one platform.";
+    if (form.deliverables.length === 0)
+      nextErrors.deliverables = "Select at least one deliverable.";
 
     const minB = Math.max(0, Number(form.minBudget) || 0);
-    const maxB = Math.max(minB, Number(form.maxBudget) || minB);
+    const maxB = Math.max(0, Number(form.maxBudget) || 0);
+    if (maxB < minB) {
+      nextErrors.budget = "Max budget must be greater than or equal to min budget.";
+    }
+    if (form.startDate && form.deadline && form.deadline < form.startDate) {
+      nextErrors.dates = "Deadline must be on or after the start date.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error(Object.values(nextErrors)[0] || "Please check highlighted fields.");
+      return;
+    }
+    setErrors({});
 
     setSubmitting(true);
     try {
@@ -153,8 +184,8 @@ function NewRequirement() {
       await queryClient.invalidateQueries({ queryKey: ["business-requirements"] });
       toast.success("Requirement published to marketplace!");
       navigate({ to: "/requirements" });
-    } catch (e: any) {
-      toast.error("Failed to publish requirement: " + (e.response?.data?.detail || e.message));
+    } catch (err: any) {
+      toast.error("Failed to publish requirement: " + (err.response?.data?.detail || err.message));
     } finally {
       setSubmitting(false);
     }
@@ -177,7 +208,7 @@ function NewRequirement() {
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+      <form onSubmit={handlePublish} noValidate className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
           <Section title="Basic information">
             <div className="sm:col-span-2">
@@ -185,28 +216,40 @@ function NewRequirement() {
               <Input
                 id="title"
                 required
+                aria-invalid={Boolean(errors.title)}
                 value={form.title}
                 onChange={(e) => set("title", e.target.value)}
                 placeholder="e.g. Product Launch Reel Series"
                 className="mt-1.5 rounded-xl"
               />
+              {errors.title && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.title}
+                </p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <Label htmlFor="desc">Description</Label>
               <Textarea
                 id="desc"
                 required
+                aria-invalid={Boolean(errors.description)}
                 rows={5}
                 value={form.description}
                 onChange={(e) => set("description", e.target.value)}
                 placeholder="Describe campaign goals, target audience, and what you're looking for..."
                 className="mt-1.5 rounded-xl"
               />
+              {errors.description && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.description}
+                </p>
+              )}
             </div>
             <div>
-              <Label>Category</Label>
+              <Label htmlFor="req-category">Category</Label>
               <Select value={form.category} onValueChange={(v) => set("category", v)}>
-                <SelectTrigger className="mt-1.5 rounded-xl">
+                <SelectTrigger id="req-category" className="mt-1.5 rounded-xl">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -237,9 +280,9 @@ function NewRequirement() {
               </datalist>
             </div>
             <div>
-              <Label>Language</Label>
+              <Label htmlFor="req-language">Language</Label>
               <Select value={form.language} onValueChange={(v) => set("language", v)}>
-                <SelectTrigger className="mt-1.5 rounded-xl">
+                <SelectTrigger id="req-language" className="mt-1.5 rounded-xl">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -256,7 +299,10 @@ function NewRequirement() {
           <Section title="Creator requirements">
             <div className="sm:col-span-2">
               <Label>Platforms</Label>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div
+                className="mt-2 flex flex-wrap gap-2"
+                aria-invalid={Boolean(errors.platforms)}
+              >
                 {PLATFORMS.map((p) => (
                   <label
                     key={p}
@@ -270,6 +316,11 @@ function NewRequirement() {
                   </label>
                 ))}
               </div>
+              {errors.platforms && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.platforms}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="count">Number of influencers</Label>
@@ -311,7 +362,10 @@ function NewRequirement() {
           <Section title="Campaign requirements">
             <div className="sm:col-span-2">
               <Label>Deliverables</Label>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div
+                className="mt-2 flex flex-wrap gap-2"
+                aria-invalid={Boolean(errors.deliverables)}
+              >
                 {SERVICES.map((s) => (
                   <label
                     key={s}
@@ -325,14 +379,19 @@ function NewRequirement() {
                   </label>
                 ))}
               </div>
+              {errors.deliverables && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {errors.deliverables}
+                </p>
+              )}
             </div>
             <div>
-              <Label>Currency</Label>
+              <Label htmlFor="req-currency">Currency</Label>
               <Select
                 value={form.currency}
                 onValueChange={(v) => set("currency", v as CurrencyCode)}
               >
-                <SelectTrigger className="mt-1.5 rounded-xl">
+                <SelectTrigger id="req-currency" className="mt-1.5 rounded-xl">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -344,7 +403,7 @@ function NewRequirement() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="minBudget">Min budget ({form.currency})</Label>
                 <Input
@@ -352,6 +411,7 @@ function NewRequirement() {
                   type="number"
                   min={0}
                   step={500}
+                  aria-invalid={Boolean(errors.budget)}
                   value={form.minBudget}
                   onChange={(e) => set("minBudget", Number(e.target.value))}
                   className="mt-1.5 rounded-xl"
@@ -364,18 +424,25 @@ function NewRequirement() {
                   type="number"
                   min={0}
                   step={500}
+                  aria-invalid={Boolean(errors.budget)}
                   value={form.maxBudget}
                   onChange={(e) => set("maxBudget", Number(e.target.value))}
                   className="mt-1.5 rounded-xl"
                 />
               </div>
+              {errors.budget && (
+                <p role="alert" className="sm:col-span-2 text-xs text-destructive">
+                  {errors.budget}
+                </p>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="start">Start date</Label>
                 <Input
                   id="start"
                   type="date"
+                  aria-invalid={Boolean(errors.dates)}
                   value={form.startDate}
                   onChange={(e) => set("startDate", e.target.value)}
                   className="mt-1.5 rounded-xl"
@@ -386,11 +453,17 @@ function NewRequirement() {
                 <Input
                   id="end"
                   type="date"
+                  aria-invalid={Boolean(errors.dates)}
                   value={form.deadline}
                   onChange={(e) => set("deadline", e.target.value)}
                   className="mt-1.5 rounded-xl"
                 />
               </div>
+              {errors.dates && (
+                <p role="alert" className="sm:col-span-2 text-xs text-destructive">
+                  {errors.dates}
+                </p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <Label htmlFor="inst">Additional instructions</Label>
@@ -404,6 +477,17 @@ function NewRequirement() {
               />
             </div>
           </Section>
+
+          <div className="xl:hidden">
+            <Button
+              type="submit"
+              className="w-full rounded-xl"
+              size="lg"
+              disabled={submitting}
+            >
+              <Send className="size-4" /> {submitting ? "Publishing..." : "Publish Requirement"}
+            </Button>
+          </div>
         </div>
 
         <div>
@@ -474,17 +558,17 @@ function NewRequirement() {
               </div>
 
               <Button
+                type="submit"
                 className="mt-5 w-full rounded-xl"
                 size="lg"
                 disabled={submitting}
-                onClick={handlePublish}
               >
                 <Send className="size-4" /> {submitting ? "Publishing..." : "Publish Requirement"}
               </Button>
             </div>
           </div>
         </div>
-      </div>
+      </form>
     </AppShell>
   );
 }
