@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import { formatMoney } from "@/data/mock";
+import { formatMoney, useDisplayCurrency } from "@/data/mock";
 import type { CurrencyCode } from "@/lib/currency";
 import { billingApi, type PlanItem, type UserSubscriptionResponse } from "@/lib/billing-api";
 import { loadRazorpayScript } from "@/lib/razorpay";
@@ -45,6 +45,7 @@ function formatPeriodDate(iso?: string): string {
 }
 
 function Subscription() {
+  useDisplayCurrency();
   const { business, refreshProfile } = useAuth();
   const [subscription, setSubscription] = useState<UserSubscriptionResponse | null>(null);
   const [backendPlans, setBackendPlans] = useState<PlanItem[]>([]);

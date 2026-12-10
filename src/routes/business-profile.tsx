@@ -3,6 +3,7 @@ import { Building2, Globe, Loader2, Mail, MapPin, Phone, Save, Upload } from "lu
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/business/AppShell";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useAuth } from "@/lib/auth-context";
+import { BUSINESS_PROFILE_QUERY_KEY, useAuth } from "@/lib/auth-context";
 import {
   updateBusinessProfile,
   uploadBusinessMedia,
@@ -60,6 +61,7 @@ const emptyForm: BusinessFormState = {
 };
 
 function BusinessProfile() {
+  const queryClient = useQueryClient();
   const { business, refreshProfile } = useAuth();
   const [form, setForm] = useState<BusinessFormState>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -75,7 +77,13 @@ function BusinessProfile() {
         description: business.about || "",
         website: business.website || "",
         location:
-          business.location || business.hq_location?.full_path || business.hq_location?.name || "",
+          business.location ||
+          business.hq_location_details?.full_path ||
+          business.hq_location_details?.name ||
+          (typeof business.hq_location === "object"
+            ? business.hq_location?.full_path || business.hq_location?.name
+            : "") ||
+          "",
         contactPerson: business.contact_name || "",
         email: business.contact_email || "",
         phone: business.contact_phone || "",
@@ -93,7 +101,8 @@ function BusinessProfile() {
     try {
       const res = await uploadBusinessMedia(file, "LOGO");
       setForm((prev) => ({ ...prev, logo: res.url }));
-      await updateBusinessProfile({ logo_url: res.url });
+      const updated = await updateBusinessProfile({ logo_url: res.url });
+      queryClient.setQueryData(BUSINESS_PROFILE_QUERY_KEY, updated);
       await refreshProfile();
       toast.success("Business logo updated!");
     } catch (err: any) {
@@ -107,7 +116,7 @@ function BusinessProfile() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await updateBusinessProfile({
+      const updated = await updateBusinessProfile({
         company_name: form.name.trim(),
         ...(form.handle.trim() ? { handle: form.handle.trim() } : {}),
         business_type: form.type.trim(),
@@ -119,6 +128,7 @@ function BusinessProfile() {
         contact_phone: form.phone.trim(),
         ...(form.logo ? { logo_url: form.logo } : {}),
       } as Partial<BusinessProfileData>);
+      queryClient.setQueryData(BUSINESS_PROFILE_QUERY_KEY, updated);
       await refreshProfile();
       toast.success("Business profile updated successfully!");
     } catch (e: any) {

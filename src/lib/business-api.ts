@@ -15,6 +15,7 @@ import type { Creator } from "@/data/mock";
 
 export interface BusinessProfileData {
   id: string;
+  email?: string;
   company_name: string;
   handle?: string;
   business_type: string;
@@ -28,10 +29,19 @@ export interface BusinessProfileData {
   tax_id: string;
   verification_status: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
   status: "ACTIVE" | "SUSPENDED" | "PENDING";
-  notification_preferences?: Record<string, boolean>;
-  hq_location?: {
+  notification_preferences?: Record<string, any>;
+  hq_location?:
+    | string
+    | {
+        id: string;
+        name: string;
+        full_path?: string;
+      }
+    | null;
+  hq_location_details?: {
     id: string;
     name: string;
+    country_code?: string;
     full_path?: string;
   } | null;
   subscription_plan?: string;
@@ -368,9 +378,6 @@ export async function logoutBusiness(): Promise<void> {
 
 export async function getBusinessProfile(): Promise<BusinessProfileData> {
   const response = await apiClient.get<BusinessProfileData>("/business/profile/");
-  if (typeof window !== "undefined") {
-    localStorage.setItem("cached_business_profile", JSON.stringify(response.data));
-  }
   return response.data;
 }
 
@@ -378,9 +385,6 @@ export async function updateBusinessProfile(
   payload: Partial<BusinessProfileData>,
 ): Promise<BusinessProfileData> {
   const response = await apiClient.patch<BusinessProfileData>("/business/profile/", payload);
-  if (typeof window !== "undefined") {
-    localStorage.setItem("cached_business_profile", JSON.stringify(response.data));
-  }
   return response.data;
 }
 

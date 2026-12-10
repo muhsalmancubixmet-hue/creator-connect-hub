@@ -21,7 +21,7 @@ import {
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
 import { getBusinessAnalytics } from "@/lib/business-api";
-import { formatMoney } from "@/lib/currency";
+import { formatMoney, useDisplayCurrency } from "@/lib/currency";
 
 export const Route = createFileRoute("/analytics")({
   head: () => ({
@@ -86,6 +86,7 @@ function ChartCard({
 }
 
 function Analytics() {
+  useDisplayCurrency();
   const { data: analytics, isLoading } = useQuery({
     queryKey: ["business-analytics"],
     queryFn: getBusinessAnalytics,

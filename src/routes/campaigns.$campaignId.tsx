@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatMoney } from "@/data/mock";
+import { formatMoney, useDisplayCurrency } from "@/data/mock";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -63,6 +63,7 @@ export const Route = createFileRoute("/campaigns/$campaignId")({
 });
 
 function CampaignDetail() {
+  useDisplayCurrency();
   const { campaign: initialCampaign } = Route.useLoaderData();
   const { business } = useAuth();
   const [c, setC] = useState<CampaignData>(initialCampaign);

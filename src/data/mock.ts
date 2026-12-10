@@ -5,9 +5,14 @@
  */
 
 import { CITY_OPTIONS, geoForCity, type GeoPoint } from "./geo";
-import { formatMoney, type CurrencyCode } from "@/lib/currency";
+import {
+  formatMoney,
+  useDisplayCurrency,
+  useMoneyFormatter,
+  type CurrencyCode,
+} from "@/lib/currency";
 
-export { formatMoney };
+export { formatMoney, useDisplayCurrency, useMoneyFormatter };
 
 export type Platform =
   | "Instagram"

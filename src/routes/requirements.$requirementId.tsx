@@ -19,7 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { formatFollowers, formatMoney } from "@/data/mock";
+import { formatFollowers, formatMoney, useDisplayCurrency } from "@/data/mock";
 import type { CurrencyCode } from "@/lib/currency";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -61,6 +61,7 @@ export const Route = createFileRoute("/requirements/$requirementId")({
 });
 
 function RequirementDetail() {
+  useDisplayCurrency();
   const { requirement: initialRequirement } = Route.useLoaderData();
   const { business } = useAuth();
   const navigate = useNavigate();

@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/business/AppShell";
 import { EmptyState } from "@/components/business/common";
 import { Button } from "@/components/ui/button";
-import { formatFollowers, formatMoney, type Creator } from "@/data/mock";
+import { formatFollowers, formatMoney, useDisplayCurrency, type Creator } from "@/data/mock";
 import { getCreatorDetail, mapBackendCreatorToCreator } from "@/lib/business-api";
 
 const searchSchema = z.object({ ids: fallback(z.string(), "").default("") });
@@ -38,6 +38,7 @@ function escapeCsvCell(value: string): string {
 }
 
 function Compare() {
+  useDisplayCurrency();
   const { ids } = Route.useSearch();
   const idList = ids
     ? ids

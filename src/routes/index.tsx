@@ -18,7 +18,7 @@ import { CreatorGrid } from "@/components/business/CreatorCard";
 import { CampaignStatusBadge, StatCard } from "@/components/business/common";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { formatMoney } from "@/data/mock";
+import { formatMoney, useDisplayCurrency } from "@/data/mock";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -80,6 +80,7 @@ const quickActions = [
 ];
 
 function Dashboard() {
+  useDisplayCurrency();
   const { business } = useAuth();
 
   const { data: creatorData } = useQuery({

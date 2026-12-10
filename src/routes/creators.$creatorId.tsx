@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatFollowers, formatMoney } from "@/data/mock";
+import { formatFollowers, formatMoney, useDisplayCurrency } from "@/data/mock";
 import {
   downloadCreatorMediaKit,
   getCreatorDetail,
@@ -63,6 +63,7 @@ export const Route = createFileRoute("/creators/$creatorId")({
 });
 
 function CreatorProfile() {
+  useDisplayCurrency();
   const { creator } = Route.useLoaderData();
   const [collabOpen, setCollabOpen] = useState(false);
   const [selectedService, setSelectedService] = useState<{

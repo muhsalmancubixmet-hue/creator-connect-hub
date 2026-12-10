@@ -30,7 +30,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { CAMPAIGN_STATUSES, formatMoney } from "@/data/mock";
+import { CAMPAIGN_STATUSES, formatMoney, useDisplayCurrency } from "@/data/mock";
 import {
   getBusinessCampaigns,
   getBusinessInquiries,
@@ -59,6 +59,7 @@ export const Route = createFileRoute("/campaigns/")({
 });
 
 function Campaigns() {
+  useDisplayCurrency();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<string>("All");
   const [dialogOpen, setDialogOpen] = useState(false);

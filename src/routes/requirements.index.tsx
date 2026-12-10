@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppShell, PageHeader } from "@/components/business/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatMoney } from "@/data/mock";
+import { formatMoney, useDisplayCurrency } from "@/data/mock";
 import { getBusinessRequirements, type RequirementData } from "@/lib/business-api";
 
 export const Route = createFileRoute("/requirements/")({
@@ -88,6 +88,7 @@ export function RequirementCard({ id, requirement }: { id?: string; requirement?
 }
 
 function Requirements() {
+  useDisplayCurrency();
   const { data: apiReqs = [], isLoading } = useQuery({
     queryKey: ["business-requirements"],
     queryFn: getBusinessRequirements,

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { useAuth } from "@/lib/auth-context";
+import { BUSINESS_PROFILE_QUERY_KEY, useAuth } from "@/lib/auth-context";
 import { getBusinessProfile, updateBusinessProfile } from "@/lib/business-api";
 
 export const Route = createFileRoute("/settings")({
@@ -44,7 +44,7 @@ function Settings() {
   const [mounted, setMounted] = useState(false);
 
   const { data: profile } = useQuery({
-    queryKey: ["business-profile"],
+    queryKey: BUSINESS_PROFILE_QUERY_KEY,
     queryFn: getBusinessProfile,
   });
 
@@ -95,9 +95,10 @@ function Settings() {
         notification_preferences: prefs,
       });
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
       toast.success("Settings saved successfully!");
-      queryClient.invalidateQueries({ queryKey: ["business-profile"] });
+      queryClient.setQueryData(BUSINESS_PROFILE_QUERY_KEY, updated);
+      queryClient.invalidateQueries({ queryKey: BUSINESS_PROFILE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["business-self-profile"] });
     },
     onError: (err: any) => {
@@ -155,7 +156,7 @@ function Settings() {
               />
             </div>
             <div>
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Contact email</Label>
               <Input
                 id="email"
                 type="email"
@@ -219,7 +220,7 @@ function Settings() {
             <div className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">
               <dt className="text-muted-foreground">Account Email</dt>
               <dd className="font-medium text-foreground truncate max-w-[220px]">
-                {contactEmail || business?.contact_email || "—"}
+                {profile?.email || business?.email || contactEmail || business?.contact_email || "—"}
               </dd>
             </div>
             <div className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5">

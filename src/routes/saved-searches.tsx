@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { formatFollowers } from "@/data/mock";
-import { formatMoney } from "@/lib/currency";
+import { formatMoney, useDisplayCurrency } from "@/lib/currency";
 import {
   createBusinessSavedSearch,
   getBusinessSavedSearches,
@@ -72,6 +72,7 @@ function buildDiscoverSearchParams(s: SavedSearchData) {
 }
 
 function SavedSearches() {
+  useDisplayCurrency();
   const queryClient = useQueryClient();
   const [mounted, setMounted] = useState(false);
 
