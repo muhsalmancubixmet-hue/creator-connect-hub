@@ -7,11 +7,7 @@
  */
 
 export type ContactViolationType =
-  | "PHONE_NUMBER"
-  | "EMAIL_ADDRESS"
-  | "EXTERNAL_MESSENGER"
-  | "UPI_PAYMENT"
-  | "OBFUSCATED_CONTACT";
+  "PHONE_NUMBER" | "EMAIL_ADDRESS" | "EXTERNAL_MESSENGER" | "UPI_PAYMENT" | "OBFUSCATED_CONTACT";
 
 export interface ContactGuardResult {
   isBlocked: boolean;
@@ -72,7 +68,8 @@ export function detectContactLeakage(rawText: string): ContactGuardResult {
   const phoneMatches = text.match(phoneRegex) || [];
   for (const m of phoneMatches) {
     const digitsOnly = m.replace(/\D/g, "");
-    const looksLikeCurrencyOrYear = /^[₹$€£]/.test(m.trim()) || (digitsOnly.length <= 7 && !m.includes("+"));
+    const looksLikeCurrencyOrYear =
+      /^[₹$€£]/.test(m.trim()) || (digitsOnly.length <= 7 && !m.includes("+"));
     if (!looksLikeCurrencyOrYear && digitsOnly.length >= 8 && digitsOnly.length <= 15) {
       violations.push("PHONE_NUMBER");
       matchedSnippet = m.trim();
@@ -90,21 +87,24 @@ export function detectContactLeakage(rawText: string): ContactGuardResult {
   }
 
   const emailRegex = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
-  const obfuscatedEmailRegex = /\b[a-z0-9._%+-]+\s*(?:\(|\[)?at(?:\)|\])?\s*(gmail|yahoo|outlook|hotmail|icloud|proton)\s*(?:\(|\[)?dot(?:\)|\])?\s*[a-z]{2,}\b/i;
+  const obfuscatedEmailRegex =
+    /\b[a-z0-9._%+-]+\s*(?:\(|\[)?at(?:\)|\])?\s*(gmail|yahoo|outlook|hotmail|icloud|proton)\s*(?:\(|\[)?dot(?:\)|\])?\s*[a-z]{2,}\b/i;
   const emailMatch = text.match(emailRegex) || text.match(obfuscatedEmailRegex);
   if (emailMatch) {
     violations.push("EMAIL_ADDRESS");
     matchedSnippet = matchedSnippet || emailMatch[0];
   }
 
-  const upiRegex = /[a-z0-9._-]+@(?:okaxis|okicici|okhdfcbank|oksbi|ybl|ibl|axl|paytm|upi|apl)\b|\b(?:gpay|google\s*pay|phonepe|paytm\s*(?:me|number)|upi\s*id)\b/i;
+  const upiRegex =
+    /[a-z0-9._-]+@(?:okaxis|okicici|okhdfcbank|oksbi|ybl|ibl|axl|paytm|upi|apl)\b|\b(?:gpay|google\s*pay|phonepe|paytm\s*(?:me|number)|upi\s*id)\b/i;
   const upiMatch = text.match(upiRegex);
   if (upiMatch) {
     violations.push("UPI_PAYMENT");
     matchedSnippet = matchedSnippet || upiMatch[0];
   }
 
-  const messengerRegex = /(?:wa\.me\/|t\.me\/|chat\.whatsapp\.com|whatsapp\s*(?:me|no|num|number|\+|:)|telegram\s*(?:me|id|@)|call\s*(?:me|on|at)\s*(?:this|my)?\s*(?:no|num|number)?|dm\s*(?:me\s*)?(?:on|at)\s*(?:ig|insta|instagram))/i;
+  const messengerRegex =
+    /(?:wa\.me\/|t\.me\/|chat\.whatsapp\.com|whatsapp\s*(?:me|no|num|number|\+|:)|telegram\s*(?:me|id|@)|call\s*(?:me|on|at)\s*(?:this|my)?\s*(?:no|num|number)?|dm\s*(?:me\s*)?(?:on|at)\s*(?:ig|insta|instagram))/i;
   const messengerMatch = text.match(messengerRegex);
   if (messengerMatch) {
     violations.push("EXTERNAL_MESSENGER");

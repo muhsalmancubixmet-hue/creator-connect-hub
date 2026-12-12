@@ -33,6 +33,7 @@ export function CreatorCard({
   match?: number | undefined;
 }) {
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(Boolean((creator as { is_saved?: boolean }).is_saved));
 
   const handleToggleSave = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -40,6 +41,7 @@ export function CreatorCard({
     setSaving(true);
     try {
       const res = await toggleCreatorShortlist(creator.id);
+      setSaved(res.is_saved);
       toast.success(
         res.detail ||
           (res.is_saved
@@ -53,6 +55,9 @@ export function CreatorCard({
     }
   };
 
+  const displayName = creator.name?.trim() || "Creator";
+  const initial = displayName[0]?.toUpperCase() || "C";
+
   return (
     <article
       className={cn(
@@ -60,12 +65,14 @@ export function CreatorCard({
         selected && "border-primary ring-2 ring-primary/25",
       )}
     >
-      <div className="relative h-24 overflow-hidden">
-        <img
-          src={creator.cover}
-          alt=""
-          className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
+      <div className="relative h-24 overflow-hidden bg-gradient-to-br from-primary/15 via-secondary to-accent/15">
+        {creator.cover && (
+          <img
+            src={creator.cover}
+            alt=""
+            className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/25 to-transparent" />
         {selectable && (
           <label className="absolute left-3 top-3 flex items-center gap-2 rounded-lg bg-card/90 px-2 py-1 text-[11px] font-medium shadow-soft backdrop-blur">
@@ -86,24 +93,36 @@ export function CreatorCard({
 
       <div className="-mt-9 flex flex-1 flex-col px-5 pb-5">
         <Avatar className="size-16 rounded-2xl border-4 border-card shadow-soft">
-          <AvatarImage src={creator.avatar} alt={creator.name} />
-          <AvatarFallback className="rounded-2xl">{creator.name[0]}</AvatarFallback>
+          <AvatarImage src={creator.avatar} alt={displayName} />
+          <AvatarFallback className="rounded-2xl">{initial}</AvatarFallback>
         </Avatar>
 
         <div className="mt-3 flex items-center gap-1.5">
-          <h3 className="truncate font-display text-base font-semibold">{creator.name}</h3>
+          <h3 className="min-w-0 truncate font-display text-base font-semibold">
+            <Link
+              to="/creators/$creatorId"
+              params={{ creatorId: creator.id }}
+              className="hover:text-primary transition-colors"
+            >
+              {displayName}
+            </Link>
+          </h3>
           {creator.verified && <BadgeCheck className="size-4 shrink-0 text-primary" />}
         </div>
         <p className="text-xs text-muted-foreground">{creator.handle}</p>
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{creator.category}</span>
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="size-3.5" /> {creator.location}
-          </span>
+          {creator.location && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="size-3.5" /> {creator.location}
+            </span>
+          )}
         </div>
 
-        <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{creator.bio}</p>
+        {creator.bio && (
+          <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{creator.bio}</p>
+        )}
 
         <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-secondary/70 p-3 text-center">
           <div className="min-w-0">
@@ -123,7 +142,9 @@ export function CreatorCard({
             </p>
           </div>
           <div className="min-w-0">
-            <p className="truncate font-display text-sm font-semibold">{creator.mainPlatform}</p>
+            <p className="truncate font-display text-sm font-semibold">
+              {creator.mainPlatform || "—"}
+            </p>
             <p className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
               Platform
             </p>
@@ -146,26 +167,38 @@ export function CreatorCard({
         </p>
 
         <div className="mt-4 flex items-center gap-2">
-          <Button asChild size="sm" className="flex-1 rounded-xl">
+          <Button asChild size="sm" className="min-w-0 flex-1 rounded-xl">
             <Link to="/creators/$creatorId" params={{ creatorId: creator.id }}>
-              View Profile
+              <span className="truncate">View Profile</span>
             </Link>
           </Button>
           <Button
+            type="button"
             size="sm"
             variant="outline"
-            className="rounded-xl"
+            className={cn(
+              "rounded-xl",
+              saved && "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
+            )}
             disabled={saving}
             onClick={handleToggleSave}
-            title="Save to shortlist"
+            aria-pressed={saved}
+            aria-label={
+              saved
+                ? `Remove ${displayName} from shortlist`
+                : `Save ${displayName} to shortlist`
+            }
+            title={saved ? "Saved to shortlist" : "Save to shortlist"}
           >
-            <Bookmark className="size-4" />
-            <span className="sr-only sm:not-sr-only">{saving ? "..." : "Save"}</span>
+            <Bookmark className={cn("size-4", saved && "fill-current")} />
+            <span className="sr-only xl:not-sr-only">
+              {saving ? "..." : saved ? "Saved" : "Save"}
+            </span>
           </Button>
           <Button asChild size="sm" variant="outline" className="rounded-xl">
-            <Link to="/messages">
+            <Link to="/messages" search={{ creatorId: creator.id }}>
               <MessageSquare className="size-4" />
-              <span className="sr-only sm:not-sr-only">Contact</span>
+              <span className="sr-only xl:not-sr-only">Contact</span>
             </Link>
           </Button>
         </div>

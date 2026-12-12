@@ -29,6 +29,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -61,11 +79,34 @@ const PUBLIC_SITE_URL = (
   (import.meta.env["VITE_SITE_URL"] as string) || "http://localhost:8082"
 ).replace(/\/+$/, "");
 
+function sanitizeExternalUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  const candidate =
+    trimmed.startsWith("http://") || trimmed.startsWith("https://")
+      ? trimmed
+      : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (parsed.hostname.includes(".") || parsed.hostname === "localhost")
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    // Invalid URL
+  }
+  return null;
+}
+
 function BrandMediaThumbnail({
   media,
+  alt = "Post media preview",
   className = "size-16 rounded-xl",
 }: {
   media?: PostMediaItemData | undefined;
+  alt?: string;
   className?: string;
 }) {
   if (!media) {
@@ -79,7 +120,7 @@ function BrandMediaThumbnail({
     return (
       <div className={`relative overflow-hidden bg-black ${className}`}>
         {media.thumbnail_url ? (
-          <img src={media.thumbnail_url} alt="" className="h-full w-full object-cover" />
+          <img src={media.thumbnail_url} alt={alt} className="h-full w-full object-cover" />
         ) : (
           <video
             src={media.media_url}
@@ -97,7 +138,7 @@ function BrandMediaThumbnail({
       </div>
     );
   }
-  return <img src={media.media_url} alt="" className={`object-cover bg-muted ${className}`} />;
+  return <img src={media.media_url} alt={alt} className={`object-cover bg-muted ${className}`} />;
 }
 
 function BrandPostsPage() {
@@ -107,8 +148,13 @@ function BrandPostsPage() {
   const [requests, setRequests] = useState<CollabInboxEntry[]>([]);
   const [savedPosts, setSavedPosts] = useState<SocialPostData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [previewEntry, setPreviewEntry] = useState<CollabInboxEntry | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: "delete_post" | "remove_collab";
+    id: string;
+  } | null>(null);
 
   const [postType, setPostType] = useState<PostType>("REEL");
   const [caption, setCaption] = useState("");
@@ -133,6 +179,7 @@ function BrandPostsPage() {
 
   const loadAll = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const [myRes, reqRes, savedRes] = await Promise.all([
         socialFeedApi.listMyPosts(),
@@ -143,7 +190,7 @@ function BrandPostsPage() {
       setRequests(reqRes.results || []);
       setSavedPosts(savedRes.results || []);
     } catch {
-      // Graceful fallback
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -196,18 +243,17 @@ function BrandPostsPage() {
   };
 
   const handleAddPlatformLink = () => {
-    const cleanUrl = draftLinkUrl.trim();
-    if (!cleanUrl) return;
-    const normalized =
-      cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")
-        ? cleanUrl
-        : `https://${cleanUrl}`;
+    const cleanUrl = sanitizeExternalUrl(draftLinkUrl);
+    if (!cleanUrl) {
+      toast.error("Please enter a valid http(s) URL.");
+      return;
+    }
     setExternalLinks((prev) => [
       ...prev,
       {
         platform: draftPlatform,
         label: draftLinkLabel.trim() || `Open on ${draftPlatform}`,
-        url: normalized,
+        url: cleanUrl,
       },
     ]);
     setDraftLinkUrl("");
@@ -389,6 +435,16 @@ function BrandPostsPage() {
             <div key={i} className="h-72 animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
+      ) : loadError ? (
+        <div className="card-elevated p-10 text-center">
+          <p className="font-display text-base font-semibold">Failed to load posts and collabs</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Please check your connection and try again.
+          </p>
+          <Button className="mt-4 rounded-xl" onClick={() => void loadAll()}>
+            Retry
+          </Button>
+        </div>
       ) : subTab === "requests" ? (
         requests.length === 0 ? (
           <div className="card-elevated p-10 text-center text-sm text-muted-foreground">
@@ -411,6 +467,11 @@ function BrandPostsPage() {
                   >
                     <BrandMediaThumbnail
                       media={entry.post.media_items[0]}
+                      alt={
+                        entry.post.caption
+                          ? entry.post.caption.slice(0, 80)
+                          : `Collab post by @${entry.post.author.handle || entry.post.author.display_name}`
+                      }
                       className="size-20 rounded-xl"
                     />
                   </button>
@@ -451,7 +512,7 @@ function BrandPostsPage() {
                     {entry.invite_status !== "ACCEPTED" && (
                       <Button
                         size="sm"
-                        className="rounded-xl"
+                        className="h-auto min-h-8 rounded-xl py-1.5 text-center whitespace-normal"
                         onClick={() => void handleCollabRespond(entry.post.id, "ACCEPT")}
                       >
                         <Check className="size-4" /> Accept & Mirror on Brand Page
@@ -472,7 +533,9 @@ function BrandPostsPage() {
                         size="sm"
                         variant="ghost"
                         className="rounded-xl"
-                        onClick={() => void handleCollabRespond(entry.post.id, "REMOVE")}
+                        onClick={() =>
+                          setConfirmAction({ type: "remove_collab", id: entry.post.id })
+                        }
                       >
                         Remove Collab
                       </Button>
@@ -524,11 +587,12 @@ function BrandPostsPage() {
                       {post.post_type} · {formatPostTimestamp(post.created_at)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1">
                     <a
                       href={`${PUBLIC_SITE_URL}/post/${post.id}`}
                       target="_blank"
                       rel="noreferrer"
+                      aria-label="Open public post in new tab"
                       className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
                     >
                       <ExternalLink className="size-3.5" />
@@ -536,7 +600,8 @@ function BrandPostsPage() {
                     {subTab === "posts" && (
                       <button
                         type="button"
-                        onClick={() => void handleDelete(post.id)}
+                        aria-label="Delete post"
+                        onClick={() => setConfirmAction({ type: "delete_post", id: post.id })}
                         className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:text-destructive"
                       >
                         <Trash2 className="size-3.5" />
@@ -559,7 +624,11 @@ function BrandPostsPage() {
                     ) : (
                       <img
                         src={media.media_url}
-                        alt=""
+                        alt={
+                          post.caption
+                            ? post.caption.slice(0, 80)
+                            : `Post by @${post.author.handle || post.author.display_name}`
+                        }
                         loading="lazy"
                         className="h-full w-full object-cover"
                       />
@@ -610,10 +679,11 @@ function BrandPostsPage() {
 
       {/* Collab Video / Media Preview Modal */}
       <Dialog open={Boolean(previewEntry)} onOpenChange={(o) => !o && setPreviewEntry(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display text-lg font-bold">
-              Preview from @{previewEntry?.post.author.handle || previewEntry?.post.author.display_name}
+              Preview from @
+              {previewEntry?.post.author.handle || previewEntry?.post.author.display_name}
             </DialogTitle>
             <DialogDescription>
               {previewEntry ? formatPostTimestamp(previewEntry.created_at) : ""}
@@ -634,7 +704,7 @@ function BrandPostsPage() {
                 ) : previewEntry.post.media_items[0]?.media_url ? (
                   <img
                     src={previewEntry.post.media_items[0].media_url}
-                    alt=""
+                    alt={previewEntry.post.caption || "Collab media preview"}
                     className="h-full w-full object-contain"
                   />
                 ) : null}
@@ -662,7 +732,10 @@ function BrandPostsPage() {
           <DialogFooter>
             {previewEntry?.relation_type === "COLLAB_INVITE" &&
               previewEntry.invite_status !== "ACCEPTED" && (
-                <Button onClick={() => void handleCollabRespond(previewEntry.post.id, "ACCEPT")}>
+                <Button
+                  className="h-auto min-h-9 py-1.5 text-center whitespace-normal"
+                  onClick={() => void handleCollabRespond(previewEntry.post.id, "ACCEPT")}
+                >
                   <Check className="size-4" /> Accept & Mirror on Brand Page
                 </Button>
               )}
@@ -674,7 +747,7 @@ function BrandPostsPage() {
       </Dialog>
 
       <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[90dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-bold">
               Create Brand Showcase Post
@@ -720,15 +793,24 @@ function BrandPostsPage() {
                     >
                       {s.media_type === "VIDEO" ? (
                         s.thumbnail_url ? (
-                          <img src={s.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                          <img
+                            src={s.thumbnail_url}
+                            alt={`Uploaded video thumbnail ${idx + 1}`}
+                            className="h-full w-full object-cover"
+                          />
                         ) : (
                           <video src={s.url} muted className="h-full w-full object-cover" />
                         )
                       ) : (
-                        <img src={s.url} alt="" className="h-full w-full object-cover" />
+                        <img
+                          src={s.url}
+                          alt={`Uploaded image ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
                       )}
                       <button
                         type="button"
+                        aria-label={`Remove uploaded media ${idx + 1}`}
                         onClick={() =>
                           setUploadedSlides((prev) => prev.filter((_, i) => i !== idx))
                         }
@@ -759,13 +841,14 @@ function BrandPostsPage() {
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold">
+              <Label htmlFor="post-caption" className="text-xs font-semibold">
                 Caption (type <code>@</code> to mention creators or partner brands)
-              </label>
+              </Label>
               <Textarea
+                id="post-caption"
                 ref={captionRef}
                 rows={3}
-                placeholder="New Monsoon collection film starring @arjun.vlogs #kerala #brandcollab"
+                placeholder="New collection film starring @creator.handle #brandcollab"
                 value={caption}
                 onChange={(e) => handleCaptionChange(e.target.value)}
               />
@@ -792,33 +875,37 @@ function BrandPostsPage() {
 
             {/* Multiple External Platform Links Builder */}
             <div className="space-y-2 rounded-xl border border-border p-3">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <Label htmlFor="platform-link-url" className="text-xs font-semibold">
                   Original Platform / Destination Links (Optional, Multiple Allowed)
-                </label>
+                </Label>
                 <span className="text-[11px] text-muted-foreground">
                   Shown beside post in public viewer
                 </span>
               </div>
               <div className="grid gap-2 sm:grid-cols-[150px_1fr_1fr_auto]">
-                <select
-                  value={draftPlatform}
-                  onChange={(e) => setDraftPlatform(e.target.value)}
-                  className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
-                >
-                  {PLATFORM_LINK_OPTIONS.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
+                <Select value={draftPlatform} onValueChange={setDraftPlatform}>
+                  <SelectTrigger aria-label="Platform" className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PLATFORM_LINK_OPTIONS.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {p}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Input
+                  aria-label="Platform link label"
                   placeholder="Label (e.g. Watch on Instagram)"
                   value={draftLinkLabel}
                   onChange={(e) => setDraftLinkLabel(e.target.value)}
                   className="h-9 text-xs"
                 />
                 <Input
+                  id="platform-link-url"
+                  type="url"
                   placeholder="https://instagram.com/reel/..."
                   value={draftLinkUrl}
                   onChange={(e) => setDraftLinkUrl(e.target.value)}
@@ -846,9 +933,8 @@ function BrandPostsPage() {
                       <span className="max-w-[140px] truncate">{lnk.label || lnk.url}</span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setExternalLinks((prev) => prev.filter((_, i) => i !== idx))
-                        }
+                        aria-label={`Remove ${lnk.platform} link`}
+                        onClick={() => setExternalLinks((prev) => prev.filter((_, i) => i !== idx))}
                       >
                         <X className="size-3" />
                       </button>
@@ -859,10 +945,11 @@ function BrandPostsPage() {
             </div>
 
             <div className="space-y-2 rounded-xl border border-border p-3">
-              <label className="text-xs font-semibold">
+              <Label htmlFor="collab-search-input" className="text-xs font-semibold">
                 Invite Creator Collaborators (Co-Authors)
-              </label>
+              </Label>
               <Input
+                id="collab-search-input"
                 placeholder="Search creator @handle..."
                 value={collabSearch}
                 onChange={(e) => setCollabSearch(e.target.value)}
@@ -878,6 +965,7 @@ function BrandPostsPage() {
                       @{c.handle || c.display_name}
                       <button
                         type="button"
+                        aria-label={`Remove collaborator ${c.handle || c.display_name}`}
                         onClick={() =>
                           setSelectedCollabs((prev) =>
                             prev.filter((item) => item.user_id !== c.user_id),
@@ -901,22 +989,27 @@ function BrandPostsPage() {
                       onClick={() => setSelectedCollabs((prev) => [...prev, actor])}
                       className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] hover:border-primary"
                     >
-                      <Plus className="size-3" />
-                      @{actor.handle || actor.display_name}
+                      <Plus className="size-3" />@{actor.handle || actor.display_name}
                       {actor.verified && <BadgeCheck className="size-3 text-primary" />}
                     </button>
                   ))}
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-border px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5">
               <div>
-                <p className="text-xs font-semibold">Publish to Public Explore Feed</p>
+                <Label htmlFor="publish-public-switch" className="text-xs font-semibold">
+                  Publish to Public Explore Feed
+                </Label>
                 <p className="text-[11px] text-muted-foreground">
-                  Surface this post on Kerala Creator Collab (/feed & /business/@handle)
+                  Surface this post on the public explore feed (/feed &amp; /business/@handle)
                 </p>
               </div>
-              <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+              <Switch
+                id="publish-public-switch"
+                checked={isPublic}
+                onCheckedChange={setIsPublic}
+              />
             </div>
           </div>
 
@@ -924,7 +1017,10 @@ function BrandPostsPage() {
             <Button variant="outline" onClick={() => setComposerOpen(false)} disabled={publishing}>
               Cancel
             </Button>
-            <Button onClick={() => void handlePublish()} disabled={publishing || uploadProgress !== null}>
+            <Button
+              onClick={() => void handlePublish()}
+              disabled={publishing || uploadProgress !== null}
+            >
               {publishing ? (
                 <>
                   <Loader2 className="size-4 animate-spin" /> Publishing...
@@ -938,6 +1034,41 @@ function BrandPostsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(confirmAction)} onOpenChange={(o) => !o && setConfirmAction(null)}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmAction?.type === "delete_post"
+                ? "Delete this post?"
+                : "Remove collaboration tag?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmAction?.type === "delete_post"
+                ? "This action cannot be undone. The post will be permanently removed from your brand showcase."
+                : "This post will be removed from your brand collaboration showcase."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!confirmAction) return;
+                const action = confirmAction;
+                setConfirmAction(null);
+                if (action.type === "delete_post") {
+                  void handleDelete(action.id);
+                } else {
+                  void handleCollabRespond(action.id, "REMOVE");
+                }
+              }}
+            >
+              {confirmAction?.type === "delete_post" ? "Delete" : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

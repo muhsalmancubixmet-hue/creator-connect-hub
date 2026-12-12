@@ -67,3 +67,12 @@ export function formatMoney(
     maximumFractionDigits: 0,
   }).format(convert(amount, from, target));
 }
+
+/**
+ * Subscribe a component to display-currency updates and return the formatter.
+ */
+export function useMoneyFormatter() {
+  const target = useDisplayCurrency();
+  return (amount: number, from: CurrencyCode = DEFAULT_CURRENCY) =>
+    formatMoney(amount, from, target);
+}

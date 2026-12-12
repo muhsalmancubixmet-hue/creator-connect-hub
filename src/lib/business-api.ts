@@ -15,6 +15,7 @@ import type { Creator } from "@/data/mock";
 
 export interface BusinessProfileData {
   id: string;
+  email?: string;
   company_name: string;
   handle?: string;
   business_type: string;
@@ -22,14 +23,25 @@ export interface BusinessProfileData {
   contact_email: string;
   contact_phone: string;
   about: string;
+  website?: string;
+  location?: string;
   logo_url: string;
   tax_id: string;
   verification_status: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
   status: "ACTIVE" | "SUSPENDED" | "PENDING";
-  notification_preferences?: Record<string, boolean>;
-  hq_location?: {
+  notification_preferences?: Record<string, any>;
+  hq_location?:
+    | string
+    | {
+        id: string;
+        name: string;
+        full_path?: string;
+      }
+    | null;
+  hq_location_details?: {
     id: string;
     name: string;
+    country_code?: string;
     full_path?: string;
   } | null;
   subscription_plan?: string;
@@ -112,6 +124,7 @@ export interface RequirementData {
   category_name?: string;
   language?: string;
   platforms?: string[];
+  deliverables?: string[];
   location_text?: string;
   min_budget: number;
   max_budget: number;
@@ -119,8 +132,12 @@ export interface RequirementData {
   max_budget_cents: number;
   currency: string;
   creators_needed: number;
+  min_followers?: number;
+  min_engagement?: number;
   applications_count: number;
+  start_date?: string;
   deadline?: string;
+  instructions?: string;
   status: string;
   description: string;
   created_at: string;
@@ -146,10 +163,46 @@ export interface TaxonomyLocation {
 // -----------------------------------------------------------------------------
 
 export function mapBackendCreatorToCreator(c: any): Creator {
-  const city = c.city || c.location?.city || "Kerala";
+  const city = c.city || c.location?.city || "";
   const district = c.district || c.location?.district || "";
-  const country = c.country || c.location?.country || "India";
-  const formattedLocation = district ? `${city}, ${district}` : `${city}, ${country}`;
+  const state = c.state || c.location?.region || "";
+  const country = c.country || c.location?.country || "";
+  const locationParts = [city, district || state, country].filter(Boolean);
+  const formattedLocation =
+    c.full_location ||
+    c.primary_location_name ||
+    (locationParts.length > 0 ? locationParts.join(", ") : "");
+
+  const rawLat = c.location?.lat ?? c.latitude ?? c.lat;
+  const rawLng = c.location?.lng ?? c.longitude ?? c.lng;
+  const parsedLat =
+    rawLat !== undefined && rawLat !== null && rawLat !== "" ? Number(rawLat) : undefined;
+  const parsedLng =
+    rawLng !== undefined && rawLng !== null && rawLng !== "" ? Number(rawLng) : undefined;
+
+  const rawAudience = c.audience || c.audience_demographics || null;
+  const mappedAudience =
+    rawAudience &&
+    typeof rawAudience === "object" &&
+    (rawAudience.female !== undefined ||
+      rawAudience.male !== undefined ||
+      rawAudience.topAge !== undefined ||
+      rawAudience.top_age !== undefined)
+      ? {
+          female: Number(rawAudience.female ?? 0),
+          male: Number(rawAudience.male ?? 0),
+          topAge: rawAudience.topAge || rawAudience.top_age || "—",
+          topCities: Array.isArray(rawAudience.topCities)
+            ? rawAudience.topCities
+            : Array.isArray(rawAudience.top_cities)
+              ? rawAudience.top_cities
+              : [],
+          authenticity: Number(rawAudience.authenticity ?? 0),
+        }
+      : null;
+
+  const rawResponseRate = c.response_rate ?? c.responseRate;
+  const rawLastActive = c.last_active_days ?? c.lastActiveDays;
 
   return {
     id: String(c.id),
@@ -158,31 +211,31 @@ export function mapBackendCreatorToCreator(c: any): Creator {
     avatar:
       c.photo_url ||
       `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name || c.display_name || "C")}&background=E0F2FE&color=0369A1&bold=true`,
-    cover:
-      c.cover_url ||
-      "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80",
+    cover: c.cover_url || "",
     verified: Boolean(c.verified ?? c.is_verified),
     socialConnected: Boolean(
       c.social_accounts?.length || c.social_connected || c.platforms?.length,
     ),
     category: c.category || "General",
-    secondaryCategories: [],
-    location: c.full_location || formattedLocation,
-    languages: c.languages?.length ? c.languages : ["Malayalam", "English"],
-    bio: c.bio || "Content Creator on Influencers.com",
-    about: c.about || c.bio || "No biography provided yet.",
+    secondaryCategories: Array.isArray(c.secondary_categories) ? c.secondary_categories : [],
+    location: formattedLocation,
+    languages: Array.isArray(c.languages) ? c.languages : [],
+    bio: c.bio || "",
+    about: c.about || c.bio || "",
     mainPlatform: (c.main_platform ||
       c.platforms?.[0] ||
       c.social_accounts?.[0]?.platform ||
-      "Instagram") as any,
+      "") as any,
     followers: c.followers ?? c.followers_count ?? 0,
     engagement: c.engagement ?? c.engagement_rate ?? 0,
     startingPrice: c.startingPrice ?? c.starting_price ?? c.min_service_price ?? 0,
-    responseRate: 95,
-    lastActiveDays: 1,
+    responseRate:
+      rawResponseRate !== undefined && rawResponseRate !== null ? Number(rawResponseRate) : null,
+    lastActiveDays:
+      rawLastActive !== undefined && rawLastActive !== null ? Number(rawLastActive) : null,
     services: (c.services || []).map((s: any) => ({
       id: s.id,
-      name: s.name || s.title || "Standard Package",
+      name: s.name || s.title || s.service_type_name || "Standard Package",
       turnaround: s.turnaround || `${s.delivery_time_days || s.turnaround_days || 3} days`,
       price: s.price ?? (s.starting_price_cents ? s.starting_price_cents / 100 : 0),
     })),
@@ -201,29 +254,27 @@ export function mapBackendCreatorToCreator(c: any): Creator {
       engagement: s.engagement_rate ?? s.engagement ?? 0,
     })),
     portfolio: c.portfolio || [],
-    audience: c.audience || {
-      female: 50,
-      male: 50,
-      topAge: "18-24",
-      topCities: [city, "Kochi"],
-      authenticity: 92,
-    },
+    audience: mappedAudience,
     collaborations: c.collaborations || [],
     testimonials: c.testimonials || [],
-    mediaKit: c.media_kit || "Media-Kit.pdf",
+    mediaKit: c.media_kit || c.media_kit_url || "",
     geo: {
-      lat: Number(c.location?.lat ?? c.latitude ?? 11.2758),
-      lng: Number(c.location?.lng ?? c.longitude ?? 76.2263),
-      city: city,
-      region: c.location?.region || c.state || district || city,
-      country: country,
-      countryCode: (c.location?.countryCode || c.country_code || "IN").toUpperCase(),
+      lat: parsedLat !== undefined && Number.isFinite(parsedLat) ? parsedLat : undefined,
+      lng: parsedLng !== undefined && Number.isFinite(parsedLng) ? parsedLng : undefined,
+      city,
+      region: state || district || undefined,
+      country,
+      countryCode: (c.location?.countryCode || c.country_code || "").toUpperCase(),
     },
     currency: (c.currency || "INR") as any,
     serviceAreas: c.serviceLocations?.length
       ? c.serviceLocations
-      : c.service_areas || [city, "Remote"],
-    remote: Boolean(c.remote ?? true),
+      : Array.isArray(c.service_areas)
+        ? c.service_areas
+        : city
+          ? [city]
+          : [],
+    remote: Boolean(c.remote ?? false),
     travel: Boolean(c.travels ?? c.travel ?? false),
   };
 }
@@ -232,17 +283,58 @@ export function mapBackendCreatorToCreator(c: any): Creator {
 // Authentication Services
 // -----------------------------------------------------------------------------
 
-export async function loginBusiness(email: string, password: string): Promise<any> {
-  const response = await apiClient.post("/auth/token/", {
+export interface LoginResponse {
+  access?: string;
+  refresh?: string;
+  mfa_required?: boolean;
+  mfa_token?: string;
+  detail?: string;
+}
+
+export async function loginBusiness(email: string, password: string): Promise<LoginResponse> {
+  const response = await apiClient.post<LoginResponse>("/auth/token/", {
     email: email,
     username: email,
     password: password,
   });
-  if (typeof window !== "undefined") {
+  if (typeof window !== "undefined" && !response.data.mfa_required && response.data.access) {
     localStorage.setItem("business_access_token", response.data.access);
-    localStorage.setItem("business_refresh_token", response.data.refresh);
+    if (response.data.refresh) {
+      localStorage.setItem("business_refresh_token", response.data.refresh);
+    }
     localStorage.setItem("business_email", email);
   }
+  return response.data;
+}
+
+export async function verifyMfaCode(
+  mfaToken: string,
+  code: string,
+  email?: string,
+): Promise<LoginResponse> {
+  const response = await apiClient.post<LoginResponse>("/auth/mfa/verify/", {
+    mfa_token: mfaToken,
+    code,
+  });
+  if (typeof window !== "undefined" && response.data.access) {
+    localStorage.setItem("business_access_token", response.data.access);
+    if (response.data.refresh) {
+      localStorage.setItem("business_refresh_token", response.data.refresh);
+    }
+    if (email) {
+      localStorage.setItem("business_email", email);
+    }
+  }
+  return response.data;
+}
+
+export async function getMe(): Promise<{
+  id: string;
+  email: string;
+  role?: string;
+  display_name?: string;
+}> {
+  const response = await apiClient.get("/auth/me/");
   return response.data;
 }
 
@@ -263,13 +355,20 @@ export async function registerBusiness(payload: {
   return response.data;
 }
 
-export function logoutBusiness(): void {
+export async function logoutBusiness(): Promise<void> {
   if (typeof window !== "undefined") {
-    localStorage.removeItem("business_access_token");
-    localStorage.removeItem("business_refresh_token");
-    localStorage.removeItem("business_email");
-    localStorage.removeItem("cached_business_profile");
-    window.location.href = "/login";
+    const refreshToken = localStorage.getItem("business_refresh_token");
+    try {
+      await apiClient.post("/auth/logout/", refreshToken ? { refresh: refreshToken } : {});
+    } catch {
+      // Ignore network/token errors during logout; always clear client session
+    } finally {
+      localStorage.removeItem("business_access_token");
+      localStorage.removeItem("business_refresh_token");
+      localStorage.removeItem("business_email");
+      localStorage.removeItem("cached_business_profile");
+      window.location.href = "/login";
+    }
   }
 }
 
@@ -279,9 +378,6 @@ export function logoutBusiness(): void {
 
 export async function getBusinessProfile(): Promise<BusinessProfileData> {
   const response = await apiClient.get<BusinessProfileData>("/business/profile/");
-  if (typeof window !== "undefined") {
-    localStorage.setItem("cached_business_profile", JSON.stringify(response.data));
-  }
   return response.data;
 }
 
@@ -289,9 +385,6 @@ export async function updateBusinessProfile(
   payload: Partial<BusinessProfileData>,
 ): Promise<BusinessProfileData> {
   const response = await apiClient.patch<BusinessProfileData>("/business/profile/", payload);
-  if (typeof window !== "undefined") {
-    localStorage.setItem("cached_business_profile", JSON.stringify(response.data));
-  }
   return response.data;
 }
 
@@ -302,20 +395,58 @@ export async function updateBusinessProfile(
 export async function getDiscoverCreators(params?: {
   search?: string;
   category?: string;
+  categories?: string[];
   location?: string;
+  locations?: string[];
   min_followers?: number;
   max_followers?: number;
+  min_engagement?: number;
+  min_budget?: number;
+  max_budget?: number;
   platform?: string;
+  platforms?: string[];
+  languages?: string[];
+  services?: string[];
+  verified_only?: boolean;
+  sort?: string;
   page?: number;
-}): Promise<{ count: number; results: CreatorSummary[] }> {
+}): Promise<{
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: CreatorSummary[];
+}> {
   const query = new URLSearchParams();
   if (params?.search) query.append("search", params.search);
-  if (params?.category && params.category !== "All") query.append("category", params.category);
-  if (params?.location) query.append("location", params.location);
+  if (params?.categories?.length) {
+    params.categories.forEach((c) => query.append("category", c));
+  } else if (params?.category && params.category !== "All") {
+    query.append("category", params.category);
+  }
+  if (params?.locations?.length) {
+    params.locations.forEach((l) => query.append("location", l));
+  } else if (params?.location) {
+    query.append("location", params.location);
+  }
   if (params?.min_followers) query.append("min_followers", String(params.min_followers));
   if (params?.max_followers) query.append("max_followers", String(params.max_followers));
-  if (params?.platform && params.platform !== "All") query.append("platform", params.platform);
-  if (params?.page) query.append("page", String(params.page));
+  if (params?.min_engagement) query.append("min_engagement", String(params.min_engagement));
+  if (params?.min_budget) query.append("min_budget", String(params.min_budget));
+  if (params?.max_budget) query.append("max_budget", String(params.max_budget));
+  if (params?.platforms?.length) {
+    params.platforms.forEach((p) => query.append("platform", p));
+  } else if (params?.platform && params.platform !== "All") {
+    query.append("platform", params.platform);
+  }
+  if (params?.languages?.length) {
+    params.languages.forEach((l) => query.append("language", l));
+  }
+  if (params?.services?.length) {
+    params.services.forEach((s) => query.append("service", s));
+  }
+  if (params?.verified_only) query.append("verified", "true");
+  if (params?.sort && params.sort !== "relevance") query.append("sort", params.sort);
+  if (params?.page && params.page > 1) query.append("page", String(params.page));
 
   const response = await apiClient.get(`/public/creators/?${query.toString()}`);
   return response.data;
@@ -324,6 +455,26 @@ export async function getDiscoverCreators(params?: {
 export async function getCreatorDetail(idOrSlug: string): Promise<CreatorSummary> {
   const response = await apiClient.get<CreatorSummary>(`/public/creators/${idOrSlug}/`);
   return response.data;
+}
+
+export async function downloadCreatorMediaKit(
+  slugOrId: string,
+): Promise<{ blob?: Blob; filename?: string; url?: string; detail?: string }> {
+  const response = await apiClient.get(
+    `/public/creators/${encodeURIComponent(slugOrId)}/media-kit/`,
+    { responseType: "blob" },
+  );
+  const contentType = String(response.headers?.["content-type"] || "");
+  if (contentType.includes("application/json")) {
+    const text = await (response.data as Blob).text();
+    return JSON.parse(text);
+  }
+  const disposition = String(response.headers?.["content-disposition"] || "");
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  return {
+    blob: response.data as Blob,
+    filename: match?.[1] || `${slugOrId}-media-kit.pdf`,
+  };
 }
 
 // -----------------------------------------------------------------------------
@@ -456,12 +607,21 @@ export async function getBusinessRequirements(): Promise<RequirementData[]> {
 export async function createBusinessRequirement(payload: {
   title: string;
   category?: string;
+  language?: string;
+  platforms?: string[];
+  deliverables?: string[];
   min_budget?: number;
   max_budget?: number;
   currency?: string;
   creators_needed?: number;
+  min_followers?: number;
+  min_engagement?: number;
   location_text?: string;
+  start_date?: string;
+  deadline?: string;
+  instructions?: string;
   description?: string;
+  status?: string;
 }): Promise<RequirementData> {
   const response = await apiClient.post<RequirementData>("/business/requirements/", payload);
   return response.data;
@@ -470,6 +630,18 @@ export async function createBusinessRequirement(payload: {
 export async function getBusinessRequirementDetail(id: string): Promise<RequirementData> {
   const response = await apiClient.get<RequirementData>(`/business/requirements/${id}/`);
   return response.data;
+}
+
+export async function updateBusinessRequirement(
+  id: string,
+  payload: Record<string, any>,
+): Promise<RequirementData> {
+  const response = await apiClient.patch<RequirementData>(`/business/requirements/${id}/`, payload);
+  return response.data;
+}
+
+export async function deleteBusinessRequirement(id: string): Promise<void> {
+  await apiClient.delete(`/business/requirements/${id}/`);
 }
 
 // -----------------------------------------------------------------------------
@@ -786,5 +958,59 @@ export async function getBusinessNotifications(): Promise<BusinessNotificationIt
 }
 
 export async function markBusinessNotificationRead(id: string): Promise<void> {
-  await apiClient.post(`/business/notifications/${id}/read/`);
+  await apiClient.patch(`/business/notifications/${id}/read/`);
+}
+
+/* ---------------- Self-Service Password Reset ---------------- */
+
+export async function requestPasswordReset(email: string): Promise<{ detail: string }> {
+  const res = await apiClient.post<{ detail: string }>("/auth/password/forgot/", { email });
+  return res.data;
+}
+
+export async function verifyPasswordResetToken(
+  token: string,
+): Promise<{ valid: boolean; detail: string }> {
+  const res = await apiClient.post<{ valid: boolean; detail: string }>(
+    "/auth/password/reset/verify/",
+    { token },
+  );
+  return res.data;
+}
+
+export async function confirmPasswordReset(
+  token: string,
+  newPassword: string,
+  confirmPassword?: string,
+): Promise<{ detail: string }> {
+  const res = await apiClient.post<{ detail: string }>("/auth/password/reset/", {
+    token,
+    new_password: newPassword,
+    ...(confirmPassword !== undefined ? { confirm_password: confirmPassword } : {}),
+  });
+  return res.data;
+}
+
+/* ---------------- Cross-Portal SSO Launch ---------------- */
+
+export async function openMarketplaceWithSSO(nextPath = "/"): Promise<void> {
+  const marketplaceBase = (
+    ((import.meta as any).env?.VITE_SITE_URL as string | undefined) ||
+    ((import.meta as any).env?.VITE_MARKETPLACE_URL as string | undefined) ||
+    "http://localhost:8082"
+  ).replace(/\/+$/, "");
+  const cleanNext = nextPath.startsWith("/") ? nextPath : "/";
+  try {
+    const res = await apiClient.post<{ code: string }>("/auth/sso/ticket/", {
+      target_portal: "marketplace",
+      next_path: cleanNext,
+    });
+    window.open(
+      `${marketplaceBase}/sso-callback?code=${encodeURIComponent(res.data.code)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  } catch {
+    window.open(`${marketplaceBase}${cleanNext}`, "_blank", "noopener,noreferrer");
+  }
 }

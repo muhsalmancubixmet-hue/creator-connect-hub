@@ -23,6 +23,10 @@ interface UseInquirySocketOptions {
   onError?: (error: { code?: string; detail: string }) => void;
 }
 
+const MAX_RECONNECT_ATTEMPTS = 6;
+const BASE_RECONNECT_MS = 1000;
+const MAX_RECONNECT_MS = 30000;
+
 function getWsBaseUrl(): string {
   const envWs = (import.meta as any).env?.VITE_WS_URL;
   if (envWs) {
@@ -46,6 +50,9 @@ export function useInquirySocket({
 }: UseInquirySocketOptions) {
   const [isConnected, setIsConnected] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
+  const pendingMarkReadRef = useRef(false);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttemptRef = useRef(0);
 
   const onNewMessageRef = useRef(onNewMessage);
   const onMessagesReadRef = useRef(onMessagesRead);
@@ -61,6 +68,10 @@ export function useInquirySocket({
 
   useEffect(() => {
     if (!inquiryId || !token || inquiryId === "empty") {
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       if (socketRef.current) {
         socketRef.current.close();
         socketRef.current = null;
@@ -69,51 +80,91 @@ export function useInquirySocket({
       return;
     }
 
-    const baseWs = getWsBaseUrl();
-    const wsUrl = `${baseWs}/ws/inquiries/${inquiryId}/`;
-    // Secure token transport via Sec-WebSocket-Protocol (ADR-001)
-    const ws = new WebSocket(wsUrl, ["bearer", token]);
-    socketRef.current = ws;
+    let unmounted = false;
+    reconnectAttemptRef.current = 0;
 
-    ws.onopen = () => {
-      setIsConnected(true);
-    };
+    const connect = () => {
+      if (unmounted) return;
+      const baseWs = getWsBaseUrl();
+      const wsUrl = `${baseWs}/ws/inquiries/${inquiryId}/`;
+      // Secure token transport via Sec-WebSocket-Protocol (ADR-001)
+      const ws = new WebSocket(wsUrl, ["bearer", token]);
+      socketRef.current = ws;
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === "new_message" && data.message) {
-          onNewMessageRef.current?.(data.message);
-        } else if (data.type === "messages_read") {
-          onMessagesReadRef.current?.(data.reader_id);
-        } else if (data.type === "user_typing") {
-          onTypingRef.current?.({
-            userId: data.user_id,
-            senderName: data.sender_name,
-            isTyping: data.is_typing,
-          });
-        } else if (data.type === "error" || data.error) {
-          onErrorRef.current?.({
-            code: data.code,
-            detail: data.detail || data.error || "Message blocked by policy.",
-          });
+      ws.onopen = () => {
+        if (unmounted) {
+          ws.close();
+          return;
         }
-      } catch {
-        // Silently skip malformed socket frames
-      }
+        reconnectAttemptRef.current = 0;
+        setIsConnected(true);
+        if (pendingMarkReadRef.current) {
+          pendingMarkReadRef.current = false;
+          ws.send(JSON.stringify({ action: "mark_read" }));
+        }
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === "new_message" && data.message) {
+            onNewMessageRef.current?.(data.message);
+          } else if (data.type === "messages_read") {
+            onMessagesReadRef.current?.(data.reader_id);
+          } else if (data.type === "user_typing") {
+            onTypingRef.current?.({
+              userId: data.user_id,
+              senderName: data.sender_name,
+              isTyping: data.is_typing,
+            });
+          } else if (data.type === "error" || data.error) {
+            onErrorRef.current?.({
+              code: data.code,
+              detail: data.detail || data.error || "Message blocked by policy.",
+            });
+          }
+        } catch {
+          // Silently skip malformed socket frames
+        }
+      };
+
+      ws.onclose = (event) => {
+        if (socketRef.current === ws) {
+          socketRef.current = null;
+        }
+        setIsConnected(false);
+
+        // Do not reconnect if unmounted, clean close, or explicit auth/permission rejection
+        const nonRetryable = event.code === 1000 || event.code === 4001 || event.code === 4003;
+        if (unmounted || nonRetryable) return;
+
+        if (reconnectAttemptRef.current < MAX_RECONNECT_ATTEMPTS) {
+          const delay = Math.min(
+            BASE_RECONNECT_MS * 2 ** reconnectAttemptRef.current,
+            MAX_RECONNECT_MS,
+          );
+          reconnectAttemptRef.current += 1;
+          reconnectTimerRef.current = setTimeout(connect, delay);
+        }
+      };
+
+      ws.onerror = () => {
+        setIsConnected(false);
+      };
     };
 
-    ws.onclose = () => {
-      setIsConnected(false);
-    };
-
-    ws.onerror = () => {
-      setIsConnected(false);
-    };
+    connect();
 
     return () => {
-      ws.close();
-      socketRef.current = null;
+      unmounted = true;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      if (socketRef.current) {
+        socketRef.current.close(1000, "Component cleanup");
+        socketRef.current = null;
+      }
       setIsConnected(false);
     };
   }, [inquiryId, token]);
@@ -145,12 +196,16 @@ export function useInquirySocket({
 
   const markRead = useCallback(() => {
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      pendingMarkReadRef.current = false;
       socketRef.current.send(
         JSON.stringify({
           action: "mark_read",
         }),
       );
+      return true;
     }
+    pendingMarkReadRef.current = true;
+    return false;
   }, []);
 
   return {

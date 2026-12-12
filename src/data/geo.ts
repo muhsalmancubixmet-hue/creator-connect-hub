@@ -12,8 +12,8 @@ export interface GeoPoint {
   district?: string;
   city: string;
   area?: string;
-  lat: number;
-  lng: number;
+  lat?: number | undefined;
+  lng?: number | undefined;
 }
 
 export interface LocationNode {

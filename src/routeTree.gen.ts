@@ -14,13 +14,16 @@ import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as BusinessProfileRouteImport } from './routes/business-profile'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as DiscoverRouteImport } from './routes/discover'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PostsRouteImport } from './routes/posts'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SsoCallbackRouteImport } from './routes/sso-callback'
 import { Route as SubscriptionRouteImport } from './routes/subscription'
 import { Route as CampaignsIndexRouteImport } from './routes/campaigns.index'
 import { Route as CampaignsCampaignIdRouteImport } from './routes/campaigns.$campaignId'
@@ -56,6 +59,11 @@ const DiscoverRoute = DiscoverRouteImport.update({
   path: '/discover',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -76,6 +84,11 @@ const PostsRoute = PostsRouteImport.update({
   path: '/posts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SavedSearchesRoute = SavedSearchesRouteImport.update({
   id: '/saved-searches',
   path: '/saved-searches',
@@ -89,6 +102,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SsoCallbackRoute = SsoCallbackRouteImport.update({
+  id: '/sso-callback',
+  path: '/sso-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SubscriptionRoute = SubscriptionRouteImport.update({
@@ -144,13 +162,16 @@ export interface FileRoutesByFullPath {
   '/business-profile': typeof BusinessProfileRoute
   '/compare': typeof CompareRoute
   '/discover': typeof DiscoverRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscription': typeof SubscriptionRoute
   '/campaigns/$campaignId': typeof CampaignsCampaignIdRoute
   '/creators/$creatorId': typeof CreatorsCreatorIdRoute
@@ -167,13 +188,16 @@ export interface FileRoutesByTo {
   '/business-profile': typeof BusinessProfileRoute
   '/compare': typeof CompareRoute
   '/discover': typeof DiscoverRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscription': typeof SubscriptionRoute
   '/campaigns/$campaignId': typeof CampaignsCampaignIdRoute
   '/creators/$creatorId': typeof CreatorsCreatorIdRoute
@@ -191,13 +215,16 @@ export interface FileRoutesById {
   '/business-profile': typeof BusinessProfileRoute
   '/compare': typeof CompareRoute
   '/discover': typeof DiscoverRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscription': typeof SubscriptionRoute
   '/campaigns/$campaignId': typeof CampaignsCampaignIdRoute
   '/creators/$creatorId': typeof CreatorsCreatorIdRoute
@@ -216,13 +243,16 @@ export interface FileRouteTypes {
     | '/business-profile'
     | '/compare'
     | '/discover'
+    | '/forgot-password'
     | '/login'
     | '/messages'
     | '/notifications'
     | '/posts'
+    | '/reset-password'
     | '/saved-searches'
     | '/settings'
     | '/signup'
+    | '/sso-callback'
     | '/subscription'
     | '/campaigns/$campaignId'
     | '/creators/$creatorId'
@@ -239,13 +269,16 @@ export interface FileRouteTypes {
     | '/business-profile'
     | '/compare'
     | '/discover'
+    | '/forgot-password'
     | '/login'
     | '/messages'
     | '/notifications'
     | '/posts'
+    | '/reset-password'
     | '/saved-searches'
     | '/settings'
     | '/signup'
+    | '/sso-callback'
     | '/subscription'
     | '/campaigns/$campaignId'
     | '/creators/$creatorId'
@@ -262,13 +295,16 @@ export interface FileRouteTypes {
     | '/business-profile'
     | '/compare'
     | '/discover'
+    | '/forgot-password'
     | '/login'
     | '/messages'
     | '/notifications'
     | '/posts'
+    | '/reset-password'
     | '/saved-searches'
     | '/settings'
     | '/signup'
+    | '/sso-callback'
     | '/subscription'
     | '/campaigns/$campaignId'
     | '/creators/$creatorId'
@@ -286,13 +322,16 @@ export interface RootRouteChildren {
   BusinessProfileRoute: typeof BusinessProfileRoute
   CompareRoute: typeof CompareRoute
   DiscoverRoute: typeof DiscoverRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   MessagesRoute: typeof MessagesRoute
   NotificationsRoute: typeof NotificationsRoute
   PostsRoute: typeof PostsRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SavedSearchesRoute: typeof SavedSearchesRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
+  SsoCallbackRoute: typeof SsoCallbackRoute
   SubscriptionRoute: typeof SubscriptionRoute
   CampaignsCampaignIdRoute: typeof CampaignsCampaignIdRoute
   CreatorsCreatorIdRoute: typeof CreatorsCreatorIdRoute
@@ -341,6 +380,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DiscoverRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -369,6 +415,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PostsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/saved-searches': {
       id: '/saved-searches'
       path: '/saved-searches'
@@ -388,6 +441,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sso-callback': {
+      id: '/sso-callback'
+      path: '/sso-callback'
+      fullPath: '/sso-callback'
+      preLoaderRoute: typeof SsoCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/subscription': {
@@ -462,13 +522,16 @@ const rootRouteChildren: RootRouteChildren = {
   BusinessProfileRoute: BusinessProfileRoute,
   CompareRoute: CompareRoute,
   DiscoverRoute: DiscoverRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   MessagesRoute: MessagesRoute,
   NotificationsRoute: NotificationsRoute,
   PostsRoute: PostsRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SavedSearchesRoute: SavedSearchesRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
+  SsoCallbackRoute: SsoCallbackRoute,
   SubscriptionRoute: SubscriptionRoute,
   CampaignsCampaignIdRoute: CampaignsCampaignIdRoute,
   CreatorsCreatorIdRoute: CreatorsCreatorIdRoute,

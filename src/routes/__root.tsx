@@ -9,11 +9,11 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthProvider } from "@/lib/auth-context";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
 
 function NotFoundComponent() {
   return (
@@ -27,7 +27,7 @@ function NotFoundComponent() {
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
           </Link>
@@ -69,20 +69,19 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
             ? "A newer version or component bundle was updated. Refreshing your session..."
             : "Something went wrong on our end. You can try refreshing or head back home."}
         </p>
-        {error && (
-          <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-left">
-            <p className="font-mono text-xs font-semibold text-destructive break-words">
-              {error.message || String(error)}
+        {error?.message && !isDynamicImportError && (
+          <details className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-left">
+            <summary className="cursor-pointer text-xs font-medium text-destructive">
+              Technical details
+            </summary>
+            <p className="mt-2 font-mono text-xs text-destructive break-words">
+              {String(error.message).replace(/<[^>]*>/g, "").slice(0, 240)}
             </p>
-            {error.stack && (
-              <pre className="mt-2 max-h-40 overflow-auto font-mono text-[10px] text-muted-foreground whitespace-pre-wrap">
-                {error.stack}
-              </pre>
-            )}
-          </div>
+          </details>
         )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
+            type="button"
             onClick={() => {
               if (isDynamicImportError && typeof window !== "undefined") {
                 window.location.reload();
@@ -91,13 +90,13 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
                 reset();
               }
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             {isDynamicImportError ? "Reload page" : "Try again"}
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex items-center justify-center rounded-xl border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             Go home
           </a>
@@ -152,30 +151,46 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-const PUBLIC_PATHS = ["/login", "/signup"];
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password", "/sso-callback"];
 
-/** Strict session guard: sends unauthenticated business visitors to /login */
-function useBusinessGuard(isPublic: boolean) {
+/** Strict session guard: verifies active session via AuthProvider and redirects unauthenticated visitors to /login */
+function AuthGate({ isPublic }: { isPublic: boolean }) {
+  const { isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
-  const [ok, setOk] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
   useEffect(() => {
-    if (isPublic) return;
-    const token =
-      typeof window !== "undefined" ? localStorage.getItem("business_access_token") : null;
-    if (token) {
-      setOk(true);
-    } else {
-      void navigate({ to: "/login", replace: true });
+    if (isPublic || isLoading) return;
+    if (!isAuthenticated) {
+      const redirectTarget = pathname && pathname !== "/login" ? pathname : "/";
+      void navigate({
+        to: "/login",
+        ...(redirectTarget !== "/" ? { search: { redirect: redirectTarget } } : {}),
+        replace: true,
+      });
     }
-  }, [isPublic, navigate]);
-  return ok;
+  }, [isPublic, isLoading, isAuthenticated, pathname, navigate]);
+
+  if (isPublic) {
+    return <Outlet />;
+  }
+
+  if (isLoading || !isAuthenticated) {
+    return (
+      <div role="status" className="grid min-h-screen place-items-center bg-background">
+        <span className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <span className="sr-only">Authenticating business account...</span>
+      </div>
+    );
+  }
+
+  return <Outlet />;
 }
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
-  const authed = useBusinessGuard(isPublic);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -193,33 +208,11 @@ function RootComponent() {
     return () => window.removeEventListener("vite:preloadError", onPreloadError);
   }, []);
 
-  if (isPublic) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <Outlet />
-          <Toaster position="top-right" richColors />
-        </AuthProvider>
-      </QueryClientProvider>
-    );
-  }
-
-  if (!authed) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <span
-          className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent"
-          aria-label="Authenticating business account..."
-        />
-      </div>
-    );
-  }
-
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Outlet />
-        <Toaster position="top-right" richColors />
+        <AuthGate isPublic={isPublic} />
+        <Toaster position="bottom-right" richColors closeButton />
       </AuthProvider>
     </QueryClientProvider>
   );

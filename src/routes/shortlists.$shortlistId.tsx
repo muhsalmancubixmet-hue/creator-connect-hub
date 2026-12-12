@@ -1,21 +1,38 @@
+import { useState } from "react";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowLeftRight,
   BadgeCheck,
+  Check,
   Compass,
-  Loader2,
   MapPin,
-  MessageSquare,
+  Pencil,
+  RefreshCw,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
+import { EmptyState } from "@/components/business/common";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,11 +62,15 @@ export const Route = createFileRoute("/shortlists/$shortlistId")({
 function ShortlistDetail() {
   const { shortlistId } = useParams({ from: "/shortlists/$shortlistId" });
   const queryClient = useQueryClient();
+  const [removeTarget, setRemoveTarget] = useState<ShortlistCreatorEntry | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
 
   const {
     data: shortlist,
     isLoading,
     error,
+    refetch,
   } = useQuery<BusinessShortlist>({
     queryKey: ["business-shortlist", shortlistId],
     queryFn: () => getBusinessShortlistDetail(shortlistId),
@@ -70,15 +91,28 @@ function ShortlistDetail() {
     onError: () => toast.error("Failed to remove creator from shortlist."),
   });
 
+  const noteMutation = useMutation({
+    mutationFn: ({ creatorId, notes }: { creatorId: string; notes: string }) =>
+      addCreatorToShortlist(shortlistId, creatorId, notes),
+    onSuccess: () => {
+      toast.success("Note saved.");
+      setEditingNoteId(null);
+      queryClient.invalidateQueries({ queryKey: ["business-shortlist", shortlistId] });
+    },
+    onError: () => toast.error("Failed to update note."),
+  });
+
   const moveMutation = useMutation({
     mutationFn: async ({
       targetShortlistId,
       creatorId,
+      notes,
     }: {
       targetShortlistId: string;
       creatorId: string;
+      notes?: string;
     }) => {
-      await addCreatorToShortlist(targetShortlistId, creatorId);
+      await addCreatorToShortlist(targetShortlistId, creatorId, notes);
       await removeCreatorFromShortlist(shortlistId, creatorId);
     },
     onSuccess: () => {
@@ -92,14 +126,48 @@ function ShortlistDetail() {
   if (isLoading) {
     return (
       <AppShell>
-        <div className="flex h-96 items-center justify-center">
-          <Loader2 className="size-8 animate-spin text-primary" />
+        <div className="space-y-4">
+          <Skeleton className="h-10 w-64 rounded-xl" />
+          <Skeleton className="h-4 w-80 rounded-xl" />
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="card-elevated flex gap-4 p-5">
+              <Skeleton className="size-20 shrink-0 rounded-2xl" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-5 w-48" />
+                <Skeleton className="h-3 w-40" />
+                <Skeleton className="h-10 w-full rounded-xl" />
+              </div>
+            </div>
+          ))}
         </div>
       </AppShell>
     );
   }
 
-  if (error || !shortlist) {
+  const statusCode = (error as { response?: { status?: number } } | null)?.response?.status;
+  if (error && statusCode !== 404) {
+    return (
+      <AppShell>
+        <EmptyState
+          icon={<AlertCircle className="size-5 text-destructive" />}
+          title="Could not load shortlist"
+          description="There was a problem fetching this collection. Please try again."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button className="rounded-xl" onClick={() => void refetch()}>
+                <RefreshCw className="size-4" /> Retry
+              </Button>
+              <Button asChild variant="outline" className="rounded-xl">
+                <Link to="/shortlists">Back to Shortlists</Link>
+              </Button>
+            </div>
+          }
+        />
+      </AppShell>
+    );
+  }
+
+  if (!shortlist || statusCode === 404) {
     return (
       <AppShell>
         <div className="p-12 text-center">
@@ -123,7 +191,7 @@ function ShortlistDetail() {
         title={shortlist.name}
         subtitle={shortlist.description || `${entries.length} creators saved in this collection.`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" className="rounded-xl">
               <Link to="/shortlists">
                 <ArrowLeft className="size-4" /> All Shortlists
@@ -145,7 +213,8 @@ function ShortlistDetail() {
             No creators in this shortlist yet
           </h3>
           <p className="mt-1 text-xs text-muted-foreground max-w-sm mx-auto">
-            Browse creators across Kerala and click "Add to Shortlist" to organize them here.
+            Browse creators in Discover and click &quot;Save to Shortlist&quot; to organize them
+            here.
           </p>
           <Button asChild className="mt-5 rounded-xl">
             <Link to="/discover">Discover Creators</Link>
@@ -160,13 +229,14 @@ function ShortlistDetail() {
 
             return (
               <div key={entry.id} className="card-elevated p-5 transition-shadow hover:shadow-md">
-                <div className="flex flex-col gap-4 sm:flex-row">
-                  <img
-                    src={avatar}
-                    alt={entry.creator_name}
-                    className="size-20 shrink-0 rounded-2xl object-cover shadow-soft border border-border"
-                  />
-                  <div className="min-w-0 flex-1">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-start">
+                    <img
+                      src={avatar}
+                      alt={entry.creator_name}
+                      className="size-20 shrink-0 rounded-2xl object-cover shadow-soft border border-border"
+                    />
+                    <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to="/creators/$creatorId"
@@ -191,9 +261,9 @@ function ShortlistDetail() {
                       ))}
                     </div>
 
-                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <MapPin className="size-3" />
-                      <span>{entry.creator_location || "Kerala, India"}</span>
+                      <span>{entry.creator_location || "Location not specified"}</span>
                       <span>·</span>
                       <span>
                         Added{" "}
@@ -210,12 +280,76 @@ function ShortlistDetail() {
                       </p>
                     )}
 
-                    {entry.notes && (
-                      <p className="mt-3 rounded-xl bg-secondary/60 p-2.5 text-xs text-muted-foreground">
-                        <span className="font-semibold text-foreground">Note: </span>
-                        {entry.notes}
-                      </p>
+                    {editingNoteId === entry.id ? (
+                      <form
+                        className="mt-3 space-y-2 rounded-xl bg-secondary/60 p-2.5"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          noteMutation.mutate({
+                            creatorId: entry.creator_id,
+                            notes: noteDraft.trim(),
+                          });
+                        }}
+                      >
+                        <Textarea
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          rows={2}
+                          aria-label={`Note for ${entry.creator_name}`}
+                          placeholder="Add notes about rate, fit, or deliverables..."
+                          className="resize-none bg-background text-xs"
+                        />
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 rounded-lg text-xs"
+                            onClick={() => setEditingNoteId(null)}
+                          >
+                            <X className="size-3.5" /> Cancel
+                          </Button>
+                          <Button
+                            type="submit"
+                            size="sm"
+                            className="h-7 rounded-lg text-xs"
+                            disabled={noteMutation.isPending}
+                          >
+                            <Check className="size-3.5" /> Save note
+                          </Button>
+                        </div>
+                      </form>
+                    ) : entry.notes ? (
+                      <div className="mt-3 flex items-start justify-between gap-2 rounded-xl bg-secondary/60 p-2.5 text-xs text-muted-foreground">
+                        <p className="min-w-0 flex-1">
+                          <span className="font-semibold text-foreground">Note: </span>
+                          {entry.notes}
+                        </p>
+                        <button
+                          type="button"
+                          aria-label={`Edit note for ${entry.creator_name}`}
+                          onClick={() => {
+                            setEditingNoteId(entry.id);
+                            setNoteDraft(entry.notes || "");
+                          }}
+                          className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        >
+                          <Pencil className="size-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingNoteId(entry.id);
+                          setNoteDraft("");
+                        }}
+                        className="mt-2.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                      >
+                        <Pencil className="size-3" /> Add note
+                      </button>
                     )}
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -225,7 +359,9 @@ function ShortlistDetail() {
                       </Link>
                     </Button>
                     <Button asChild size="sm" className="rounded-xl">
-                      <Link to="/messages">Message</Link>
+                      <Link to="/messages" search={{ creatorId: entry.creator_id }}>
+                        Message
+                      </Link>
                     </Button>
 
                     <DropdownMenu>
@@ -245,6 +381,7 @@ function ShortlistDetail() {
                                 moveMutation.mutate({
                                   targetShortlistId: s.id,
                                   creatorId: entry.creator_id,
+                                  ...(entry.notes !== undefined ? { notes: entry.notes } : {}),
                                 })
                               }
                             >
@@ -260,11 +397,13 @@ function ShortlistDetail() {
                     </DropdownMenu>
 
                     <Button
+                      type="button"
                       size="sm"
                       variant="ghost"
                       className="rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
                       disabled={removeMutation.isPending}
-                      onClick={() => removeMutation.mutate(entry.creator_id)}
+                      onClick={() => setRemoveTarget(entry)}
+                      aria-label={`Remove ${entry.creator_name} from shortlist`}
                       title="Remove from shortlist"
                     >
                       <Trash2 className="size-4" />
@@ -276,6 +415,31 @@ function ShortlistDetail() {
           })}
         </div>
       )}
+
+      <AlertDialog open={Boolean(removeTarget)} onOpenChange={(o) => !o && setRemoveTarget(null)}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {removeTarget?.creator_name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This creator will be removed from &ldquo;{shortlist.name}&rdquo;. You can save them
+              again anytime from Discover.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!removeTarget) return;
+                removeMutation.mutate(removeTarget.creator_id);
+                setRemoveTarget(null);
+              }}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

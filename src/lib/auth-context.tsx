@@ -1,17 +1,24 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type BusinessProfileData,
+  type LoginResponse,
   getBusinessProfile,
+  getMe,
   loginBusiness,
   registerBusiness,
+  verifyMfaCode,
   logoutBusiness,
 } from "./business-api";
+
+export const BUSINESS_PROFILE_QUERY_KEY = ["business-profile"] as const;
 
 interface AuthContextType {
   business: BusinessProfileData | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, pass: string) => Promise<void>;
+  login: (email: string, pass: string) => Promise<LoginResponse>;
+  verifyMfa: (mfaToken: string, code: string, email?: string) => Promise<void>;
   register: (payload: any) => Promise<void>;
   logout: () => void;
   refreshProfile: () => Promise<void>;
@@ -19,55 +26,86 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [business, setBusiness] = useState<BusinessProfileData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+function clearStoredSession() {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("business_access_token");
+    localStorage.removeItem("business_refresh_token");
+    localStorage.removeItem("business_email");
+    localStorage.removeItem("cached_business_profile");
+  }
+}
 
-  const fetchProfile = async () => {
-    try {
-      const data = await getBusinessProfile();
-      setBusiness(data);
-    } catch {
-      setBusiness(null);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  const [hydrated, setHydrated] = useState(false);
+  const [hasToken, setHasToken] = useState(false);
 
   useEffect(() => {
     const token =
       typeof window !== "undefined" ? localStorage.getItem("business_access_token") : null;
-    if (token) {
-      fetchProfile();
-    } else {
-      setIsLoading(false);
-    }
+    setHasToken(Boolean(token));
+    setHydrated(true);
   }, []);
 
-  const login = async (email: string, pass: string) => {
-    setIsLoading(true);
-    try {
-      await loginBusiness(email, pass);
-      await fetchProfile();
-    } finally {
-      setIsLoading(false);
+  // Single Source of Truth: React Query holds the business profile so AppShell, /settings, and /business-profile stay synchronized.
+  const profileQuery = useQuery({
+    queryKey: BUSINESS_PROFILE_QUERY_KEY,
+    queryFn: async () => {
+      const [, data] = await Promise.all([getMe(), getBusinessProfile()]);
+      return data;
+    },
+    enabled: hydrated && hasToken,
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (profileQuery.isError && hasToken) {
+      clearStoredSession();
+      setHasToken(false);
+      queryClient.removeQueries({ queryKey: BUSINESS_PROFILE_QUERY_KEY });
     }
+  }, [profileQuery.isError, hasToken, queryClient]);
+
+  const fetchProfile = useCallback(async () => {
+    setHasToken(true);
+    try {
+      const [, data] = await Promise.all([getMe(), getBusinessProfile()]);
+      queryClient.setQueryData(BUSINESS_PROFILE_QUERY_KEY, data);
+    } catch {
+      clearStoredSession();
+      setHasToken(false);
+      queryClient.removeQueries({ queryKey: BUSINESS_PROFILE_QUERY_KEY });
+      throw new Error("Session verification failed");
+    }
+  }, [queryClient]);
+
+  const login = async (email: string, pass: string): Promise<LoginResponse> => {
+    const res = await loginBusiness(email, pass);
+    if (!res.mfa_required && res.access) {
+      await fetchProfile();
+    }
+    return res;
+  };
+
+  const verifyMfa = async (mfaToken: string, code: string, email?: string) => {
+    await verifyMfaCode(mfaToken, code, email);
+    await fetchProfile();
   };
 
   const register = async (payload: any) => {
-    setIsLoading(true);
-    try {
-      await registerBusiness(payload);
-      await fetchProfile();
-    } finally {
-      setIsLoading(false);
-    }
+    await registerBusiness(payload);
+    await fetchProfile();
   };
 
   const logout = () => {
-    setBusiness(null);
-    logoutBusiness();
+    setHasToken(false);
+    queryClient.removeQueries({ queryKey: BUSINESS_PROFILE_QUERY_KEY });
+    void logoutBusiness();
   };
+
+  const business = hasToken ? (profileQuery.data ?? null) : null;
+  const isLoading = !hydrated || (hasToken && profileQuery.isPending && !profileQuery.data);
 
   return (
     <AuthContext.Provider
@@ -76,9 +114,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: !!business,
         isLoading,
         login,
+        verifyMfa,
         register,
         logout,
-        refreshProfile: fetchProfile,
+        refreshProfile: async () => {
+          if (!hasToken) return;
+          await queryClient.invalidateQueries({ queryKey: BUSINESS_PROFILE_QUERY_KEY });
+          await queryClient.refetchQueries({ queryKey: BUSINESS_PROFILE_QUERY_KEY });
+        },
       }}
     >
       {children}

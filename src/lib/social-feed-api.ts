@@ -155,7 +155,8 @@ async function extractVideoPosterFile(videoFile: File): Promise<File | null> {
     video.onseeked = () => {
       try {
         const w = Math.min(720, video.videoWidth || 720);
-        const ratio = video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 1.25;
+        const ratio =
+          video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 1.25;
         const h = Math.round(w * ratio);
         const canvas = document.createElement("canvas");
         canvas.width = w;
@@ -233,7 +234,10 @@ export const socialFeedApi = {
           const posterForm = new FormData();
           posterForm.append("file", posterFile);
           posterForm.append("file_type", "IMAGE");
-          const posterRes = await apiClient.post<UploadedFeedMedia>("/posts/media/upload/", posterForm);
+          const posterRes = await apiClient.post<UploadedFeedMedia>(
+            "/posts/media/upload/",
+            posterForm,
+          );
           uploaded.thumbnail_url = posterRes.data.url;
         } catch {
           // Non-blocking fallback
@@ -292,7 +296,9 @@ export const socialFeedApi = {
     return res.data;
   },
 
-  async toggleSave(postId: string): Promise<{ post_id: string; is_saved: boolean; saves_count: number }> {
+  async toggleSave(
+    postId: string,
+  ): Promise<{ post_id: string; is_saved: boolean; saves_count: number }> {
     const res = await apiClient.post<{ post_id: string; is_saved: boolean; saves_count: number }>(
       `/posts/${postId}/toggle-save/`,
     );

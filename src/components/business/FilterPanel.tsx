@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,9 +17,9 @@ import {
   SERVICES,
   formatFollowers,
   formatMoney,
-  creators as allCreators,
   type Creator,
 } from "@/data/mock";
+import type { TaxonomyCategory, TaxonomyLocation } from "@/lib/business-api";
 import { distanceKm } from "@/data/geo";
 import { toUSD } from "@/lib/currency";
 import { LocationSearch, type PickedLocation } from "./LocationSearch";
@@ -97,7 +98,17 @@ export function applyFilters(creators: Creator[], f: Filters, sort: SortKey): Cr
     if (f.countries.length && !f.countries.includes(c.geo.country)) return false;
     if (f.regions.length && !(c.geo.region && f.regions.includes(c.geo.region))) return false;
     if (f.cities.length && !f.cities.includes(c.geo.city)) return false;
-    if (f.near && distanceKm(f.near, c.geo) > f.radiusKm) return false;
+    if (f.near) {
+      if (
+        c.geo.lat == null ||
+        c.geo.lng == null ||
+        !Number.isFinite(c.geo.lat) ||
+        !Number.isFinite(c.geo.lng)
+      ) {
+        return false;
+      }
+      if (distanceKm(f.near, { lat: c.geo.lat, lng: c.geo.lng }) > f.radiusKm) return false;
+    }
     if (f.remoteOnly && !c.remote) return false;
     if (f.languages.length && !f.languages.some((l) => c.languages.includes(l as never)))
       return false;
@@ -120,7 +131,12 @@ export function applyFilters(creators: Creator[], f: Filters, sort: SortKey): Cr
   if (sort === "engagement") sorted.sort((a, b) => b.engagement - a.engagement);
   if (sort === "price")
     sorted.sort((a, b) => toUSD(a.startingPrice, a.currency) - toUSD(b.startingPrice, b.currency));
-  if (sort === "recent") sorted.sort((a, b) => a.lastActiveDays - b.lastActiveDays);
+  if (sort === "recent")
+    sorted.sort(
+      (a, b) =>
+        (a.lastActiveDays ?? Number.MAX_SAFE_INTEGER) -
+        (b.lastActiveDays ?? Number.MAX_SAFE_INTEGER),
+    );
   return sorted;
 }
 
@@ -178,10 +194,16 @@ export function FilterPanel({
   filters,
   onChange,
   onReset,
+  creators = [],
+  taxonomyLocations = [],
+  taxonomyCategories = [],
 }: {
   filters: Filters;
   onChange: (f: Filters) => void;
   onReset: () => void;
+  creators?: Creator[];
+  taxonomyLocations?: TaxonomyLocation[];
+  taxonomyCategories?: TaxonomyCategory[];
 }) {
   const toggle = (key: keyof Filters, value: string) => {
     const arr = filters[key] as string[];
@@ -191,21 +213,50 @@ export function FilterPanel({
     });
   };
 
-  // Location levels are derived from data, so any country/structure works.
+  // Derive location and category options from live API taxonomy and loaded creator data
   const uniq = (xs: (string | undefined)[]) =>
-    [...new Set(xs.filter((x): x is string => !!x))].sort();
-  const inCountry = allCreators.filter(
+    [...new Set(xs.filter((x): x is string => Boolean(x && x.trim())))].sort();
+
+  const categoryOptions =
+    taxonomyCategories.length > 0
+      ? uniq(taxonomyCategories.map((c) => c.name))
+      : uniq([...CATEGORIES, ...creators.map((c) => c.category)]);
+
+  const inCountry = creators.filter(
     (c) => !filters.countries.length || filters.countries.includes(c.geo.country),
   );
-  const countryOptions = uniq(allCreators.map((c) => c.geo.country));
-  const regionOptions = uniq(inCountry.map((c) => c.geo.region));
-  const cityOptions = uniq(
-    inCountry
+
+  const taxCountries = taxonomyLocations
+    .filter((l) => l.type?.toLowerCase() === "country")
+    .map((l) => l.name);
+  const taxRegions = taxonomyLocations
+    .filter((l) => ["region", "state", "province"].includes(l.type?.toLowerCase() || ""))
+    .filter(
+      (l) =>
+        !filters.countries.length || !l.parent_name || filters.countries.includes(l.parent_name),
+    )
+    .map((l) => l.name);
+  const taxCities = taxonomyLocations
+    .filter((l) => ["city", "district"].includes(l.type?.toLowerCase() || ""))
+    .filter(
+      (l) =>
+        (!filters.countries.length && !filters.regions.length) ||
+        !l.parent_name ||
+        filters.regions.includes(l.parent_name) ||
+        filters.countries.includes(l.parent_name),
+    )
+    .map((l) => l.name);
+
+  const countryOptions = uniq([...creators.map((c) => c.geo.country), ...taxCountries]);
+  const regionOptions = uniq([...inCountry.map((c) => c.geo.region), ...taxRegions]);
+  const cityOptions = uniq([
+    ...inCountry
       .filter(
         (c) => !filters.regions.length || (c.geo.region && filters.regions.includes(c.geo.region)),
       )
       .map((c) => c.geo.city),
-  );
+    ...taxCities,
+  ]);
 
   return (
     <div className="space-y-5">
@@ -226,7 +277,7 @@ export function FilterPanel({
       <Separator />
       <Group
         title="Category"
-        options={CATEGORIES}
+        options={categoryOptions}
         selected={filters.categories}
         onToggle={(v) => toggle("categories", v)}
         scroll
@@ -248,13 +299,15 @@ export function FilterPanel({
           </div>
         )}
       </div>
-      <Group
-        title="Country"
-        options={countryOptions}
-        selected={filters.countries}
-        onToggle={(v) => toggle("countries", v)}
-        scroll={countryOptions.length > 6}
-      />
+      {countryOptions.length > 0 && (
+        <Group
+          title="Country"
+          options={countryOptions}
+          selected={filters.countries}
+          onToggle={(v) => toggle("countries", v)}
+          scroll={countryOptions.length > 6}
+        />
+      )}
       {regionOptions.length > 0 && (
         <Group
           title="State / Province / Region"
@@ -264,13 +317,15 @@ export function FilterPanel({
           scroll={regionOptions.length > 6}
         />
       )}
-      <Group
-        title="City"
-        options={cityOptions}
-        selected={filters.cities}
-        onToggle={(v) => toggle("cities", v)}
-        scroll={cityOptions.length > 6}
-      />
+      {cityOptions.length > 0 && (
+        <Group
+          title="City"
+          options={cityOptions}
+          selected={filters.cities}
+          onToggle={(v) => toggle("cities", v)}
+          scroll={cityOptions.length > 6}
+        />
+      )}
       <Separator />
       <Group
         title="Language"
@@ -346,7 +401,7 @@ export function FilterPanel({
       <Separator />
       <div className="space-y-3">
         <p className="font-display text-sm font-semibold">Verification & availability</p>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <Label htmlFor="verified" className="text-sm font-normal text-muted-foreground">
             Verified creators
           </Label>
@@ -356,7 +411,7 @@ export function FilterPanel({
             onCheckedChange={(v) => onChange({ ...filters, verifiedOnly: v })}
           />
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <Label htmlFor="connected" className="text-sm font-normal text-muted-foreground">
             Social connected
           </Label>
@@ -366,7 +421,7 @@ export function FilterPanel({
             onCheckedChange={(v) => onChange({ ...filters, connectedOnly: v })}
           />
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <Label htmlFor="remote" className="text-sm font-normal text-muted-foreground">
             Available remotely
           </Label>
@@ -385,12 +440,16 @@ export function FilterDrawer(props: {
   filters: Filters;
   onChange: (f: Filters) => void;
   onReset: () => void;
+  creators?: Creator[];
+  taxonomyLocations?: TaxonomyLocation[];
+  taxonomyCategories?: TaxonomyCategory[];
 }) {
+  const [open, setOpen] = useState(false);
   const active = countActive(props.filters);
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline" className="rounded-xl lg:hidden">
+        <Button variant="outline" className="rounded-xl xl:hidden">
           <SlidersHorizontal className="size-4" />
           Filters
           {active > 0 && (
@@ -398,13 +457,30 @@ export function FilterDrawer(props: {
           )}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="h-[88vh] rounded-t-3xl p-0">
-        <SheetHeader className="border-b border-border px-5 py-4">
+      <SheetContent side="bottom" className="flex h-[88dvh] flex-col rounded-t-3xl p-0">
+        <SheetHeader className="shrink-0 border-b border-border px-5 py-4">
           <SheetTitle className="font-display">Filter creators</SheetTitle>
         </SheetHeader>
-        <ScrollArea className="h-[calc(88vh-8rem)] px-5 py-4">
+        <ScrollArea className="min-h-0 flex-1 px-5 py-4">
           <FilterPanel {...props} />
         </ScrollArea>
+        <div className="flex shrink-0 items-center gap-3 border-t border-border bg-background px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1 rounded-xl"
+            onClick={props.onReset}
+          >
+            Reset
+          </Button>
+          <Button
+            type="button"
+            className="flex-1 rounded-xl"
+            onClick={() => setOpen(false)}
+          >
+            Show results
+          </Button>
+        </div>
       </SheetContent>
     </Sheet>
   );

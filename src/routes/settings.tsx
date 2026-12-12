@@ -1,16 +1,18 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { CreditCard, LogOut, Save, ShieldCheck } from "lucide-react";
+import { AlertCircle, CreditCard, LogOut, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
+import { EmptyState, LoadingSkeleton } from "@/components/business/common";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { useAuth } from "@/lib/auth-context";
+import { BUSINESS_PROFILE_QUERY_KEY, useAuth } from "@/lib/auth-context";
 import { getBusinessProfile, updateBusinessProfile } from "@/lib/business-api";
 
 export const Route = createFileRoute("/settings")({
@@ -37,14 +39,30 @@ const defaultNotificationItems = [
   { key: "product_tips", label: "Product updates and tips", defaultVal: false },
 ] as const;
 
+function formatVerificationStatus(status?: string | null): string {
+  if (!status) return "Unverified";
+  const key = status.trim().toUpperCase();
+  if (key === "VERIFIED") return "Verified";
+  if (key === "PENDING" || key === "PENDING_VERIFICATION") return "Pending Verification";
+  if (key === "UNVERIFIED") return "Unverified";
+  if (key === "REJECTED") return "Rejected";
+  return status.replace(/[_-]+/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function Settings() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { business, logout } = useAuth();
   const [mounted, setMounted] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
 
-  const { data: profile } = useQuery({
-    queryKey: ["business-profile"],
+  const {
+    data: profile,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: BUSINESS_PROFILE_QUERY_KEY,
     queryFn: getBusinessProfile,
   });
 
@@ -77,11 +95,13 @@ function Settings() {
       ) {
         setPrefs((prev) => ({ ...prev, ...profile.notification_preferences }));
       }
+      setIsDirty(false);
     } else if (business) {
       setContactName(business.contact_name || "");
       setContactEmail(business.contact_email || "");
       setContactPhone(business.contact_phone || "");
       setCompanyName(business.company_name || "");
+      setIsDirty(false);
     }
   }, [profile, business]);
 
@@ -95,9 +115,11 @@ function Settings() {
         notification_preferences: prefs,
       });
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
       toast.success("Settings saved successfully!");
-      queryClient.invalidateQueries({ queryKey: ["business-profile"] });
+      setIsDirty(false);
+      queryClient.setQueryData(BUSINESS_PROFILE_QUERY_KEY, updated);
+      queryClient.invalidateQueries({ queryKey: BUSINESS_PROFILE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["business-self-profile"] });
     },
     onError: (err: any) => {
@@ -107,6 +129,7 @@ function Settings() {
 
   const handleTogglePref = (key: string, val: boolean) => {
     setPrefs((prev) => ({ ...prev, [key]: val }));
+    setIsDirty(true);
   };
 
   const handleLogout = () => {
@@ -121,61 +144,95 @@ function Settings() {
         title="Account Settings"
         subtitle="Account details, team and notification preferences."
         actions={
-          <Button
-            className="rounded-xl"
-            disabled={saveMutation.isPending}
-            onClick={() => saveMutation.mutate()}
-          >
-            <Save className="size-4" /> {saveMutation.isPending ? "Saving..." : "Save Settings"}
-          </Button>
+          <div className="flex items-center gap-2.5">
+            {isDirty && (
+              <Badge variant="secondary" className="rounded-full text-xs">
+                Unsaved changes
+              </Badge>
+            )}
+            <Button
+              className="rounded-xl"
+              disabled={saveMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+            >
+              <Save className="size-4" /> {saveMutation.isPending ? "Saving..." : "Save Settings"}
+            </Button>
+          </div>
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card-elevated p-6">
-          <h2 className="font-display text-base font-semibold">Account Profile</h2>
-          <Separator className="my-4" />
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="company">Company / Brand Name</Label>
-              <Input
-                id="company"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                className="mt-1.5 rounded-xl"
-              />
+      {isError && !profile ? (
+        <EmptyState
+          icon={<AlertCircle className="size-5 text-destructive" />}
+          title="Could not load account settings"
+          description="There was a problem loading your settings. Please try again."
+          action={
+            <Button className="rounded-xl" onClick={() => void refetch()}>
+              <RefreshCw className="size-4" /> Retry
+            </Button>
+          }
+        />
+      ) : isLoading && !profile && !business ? (
+        <LoadingSkeleton rows={4} />
+      ) : (
+        <>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="card-elevated p-6">
+              <h2 className="font-display text-base font-semibold">Account Profile</h2>
+              <Separator className="my-4" />
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="company">Company / Brand Name</Label>
+                  <Input
+                    id="company"
+                    value={companyName}
+                    onChange={(e) => {
+                      setCompanyName(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    className="mt-1.5 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="person">Contact person</Label>
+                  <Input
+                    id="person"
+                    value={contactName}
+                    onChange={(e) => {
+                      setContactName(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    className="mt-1.5 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="email">Contact email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={contactEmail}
+                    onChange={(e) => {
+                      setContactEmail(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    className="mt-1.5 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="phone">Phone / WhatsApp</Label>
+                  <Input
+                    id="phone"
+                    value={contactPhone}
+                    onChange={(e) => {
+                      setContactPhone(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    placeholder="+91 98765 43210"
+                    className="mt-1.5 rounded-xl"
+                  />
+                </div>
+              </div>
             </div>
-            <div>
-              <Label htmlFor="person">Contact person</Label>
-              <Input
-                id="person"
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                className="mt-1.5 rounded-xl"
-              />
-            </div>
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                className="mt-1.5 rounded-xl"
-              />
-            </div>
-            <div>
-              <Label htmlFor="phone">Phone / WhatsApp</Label>
-              <Input
-                id="phone"
-                value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="+91 98765 43210"
-                className="mt-1.5 rounded-xl"
-              />
-            </div>
-          </div>
-        </div>
 
         <div className="card-elevated p-6">
           <h2 className="font-display text-base font-semibold">Notifications</h2>
@@ -207,35 +264,40 @@ function Settings() {
         </div>
 
         <div className="card-elevated p-6">
-          <h2 className="font-display text-base font-semibold">Team & Organization</h2>
+          <h2 className="font-display text-base font-semibold">Workspace &amp; Access</h2>
           <Separator className="my-4" />
-          <p className="text-sm text-muted-foreground">
-            Current subscription tier:{" "}
-            <span className="font-semibold text-foreground">
-              {profile?.verification_status === "VERIFIED"
-                ? "Verified Business Workspace"
-                : "Standard Brand Account"}
-            </span>
-          </p>
-          <div className="mt-4 space-y-2">
-            {[
-              [contactName || business?.contact_name || "Workspace Admin", "Owner (Primary)"],
-              ["Kalyan Marketing Team", "Campaign Manager"],
-              ["Operations Desk", "Content Reviewer"],
-            ].map(([n, role], i) => (
-              <div
-                key={`${n}-${i}`}
-                className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5 text-sm"
-              >
-                <span className="font-medium">{n}</span>
-                <span className="text-muted-foreground text-xs">{role}</span>
-              </div>
-            ))}
-          </div>
+          <dl className="space-y-3 text-sm">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-2.5">
+              <dt className="shrink-0 text-muted-foreground">Workspace Owner</dt>
+              <dd className="min-w-0 truncate font-medium text-foreground">
+                {contactName || business?.contact_name || companyName || "Account Admin"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-2.5">
+              <dt className="shrink-0 text-muted-foreground">Account Email</dt>
+              <dd className="min-w-0 truncate font-medium text-foreground">
+                {profile?.email || business?.email || contactEmail || business?.contact_email || "—"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-2.5">
+              <dt className="shrink-0 text-muted-foreground">Verification Status</dt>
+              <dd className="min-w-0 truncate font-semibold text-foreground">
+                {formatVerificationStatus(
+                  profile?.verification_status || business?.verification_status,
+                )}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-2.5">
+              <dt className="shrink-0 text-muted-foreground">Active Plan</dt>
+              <dd className="min-w-0 truncate font-semibold text-primary">
+                {profile?.subscription_plan || business?.subscription_plan || "Free"}
+              </dd>
+            </div>
+          </dl>
         </div>
 
         <div className="card-elevated p-6">
-          <h2 className="font-display text-base font-semibold">Plan & Session</h2>
+          <h2 className="font-display text-base font-semibold">Plan &amp; Session</h2>
           <Separator className="my-4" />
           <div className="flex flex-wrap items-center gap-3">
             <Button asChild variant="outline" className="rounded-xl">
@@ -256,6 +318,19 @@ function Settings() {
           </div>
         </div>
       </div>
+
+          <div className="mt-6 lg:hidden">
+            <Button
+              size="lg"
+              className="w-full rounded-xl"
+              disabled={saveMutation.isPending}
+              onClick={() => saveMutation.mutate()}
+            >
+              <Save className="size-4" /> {saveMutation.isPending ? "Saving..." : "Save Settings"}
+            </Button>
+          </div>
+        </>
+      )}
     </AppShell>
   );
 }

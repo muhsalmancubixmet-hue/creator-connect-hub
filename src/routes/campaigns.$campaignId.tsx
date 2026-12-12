@@ -1,32 +1,21 @@
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
-import {
-  CalendarDays,
-  Check,
-  ImagePlus,
-  MessageSquare,
-  Paperclip,
-  Pencil,
-  RefreshCcw,
-  Send,
-  Upload,
-  X,
-} from "lucide-react";
+import { CalendarDays, Check, ImagePlus, MessageSquare, Pencil, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
 import { AppShell, PageHeader } from "@/components/business/AppShell";
 import { CampaignStatusBadge } from "@/components/business/common";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,17 +31,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  campaignById,
-  conversations,
-  creatorById,
-  currentBusiness,
-  formatFollowers,
-  formatMoney,
-  submissions,
-  type CampaignCreator,
-  type CampaignStatus,
-} from "@/data/mock";
+import { formatMoney, useDisplayCurrency } from "@/data/mock";
+import type { CurrencyCode } from "@/lib/currency";
+import { useAuth } from "@/lib/auth-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getBusinessCampaignDetail,
@@ -60,7 +41,7 @@ import {
   updateBusinessCampaignApplication,
   updateBusinessCampaign,
   uploadBusinessMedia,
-  type CampaignApplicationBid,
+  type CampaignData,
 } from "@/lib/business-api";
 
 export const Route = createFileRoute("/campaigns/$campaignId")({
@@ -68,45 +49,15 @@ export const Route = createFileRoute("/campaigns/$campaignId")({
     try {
       const data = await getBusinessCampaignDetail(params.campaignId);
       if (data && data.id) {
-        return {
-          campaign: {
-            id: data.id,
-            name: data.title,
-            category: data.category_name || "General",
-            status: (data.status as any) || "In Progress",
-            budget: (data.total_budget_cents || 0) / 100,
-            spent: 0,
-            startDate: data.created_at ? data.created_at.split("T")[0] : "2026-11-01",
-            endDate: data.deadline ? data.deadline.split("T")[0] : "2026-11-30",
-            brief: data.brief || data.objective || "Brand collaboration brief.",
-            deliverablesSpec: data.deliverables_spec || "",
-            locationText: data.location_text || data.location || "Kerala, India",
-            coverImageUrl: data.cover_image_url || "",
-            creatorCount: data.creators_needed || 1,
-            invitedCount: 0,
-            appliedCount: data.applications_count || 0,
-            acceptedCount: 0,
-            progress: 35,
-            creatorIds: [] as string[],
-            deliverables: [] as any[],
-            creators: [] as CampaignCreator[],
-            weekly: [
-              { week: "W1", reach: 12000, engagement: 850 },
-              { week: "W2", reach: 24000, engagement: 1900 },
-              { week: "W3", reach: 38000, engagement: 2800 },
-              { week: "W4", reach: 52000, engagement: 4100 },
-            ],
-            metrics: { reach: 0, impressions: 0, engagements: 0, clicks: 0, cpe: 0 },
-            kpis: { views: 0, engagement: 0, clicks: 0, conversions: 0 },
-          },
-        };
+        return { campaign: data };
       }
-    } catch {
-      // Fallback to mock if valid
+      throw notFound();
+    } catch (err: any) {
+      if (err?.response?.status === 404 || err?.status === 404) {
+        throw notFound();
+      }
+      throw err;
     }
-    const campaign = campaignById(params.campaignId);
-    if (!campaign) throw notFound();
-    return { campaign };
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
@@ -115,114 +66,61 @@ export const Route = createFileRoute("/campaigns/$campaignId")({
     const c = loaderData.campaign;
     return {
       meta: [
-        { title: `${c.name} — Campaign workspace` },
-        { name: "description", content: c.brief },
-        { property: "og:title", content: `${c.name} — Campaign workspace` },
-        { property: "og:description", content: c.brief },
+        { title: `${c.title} — Campaign workspace` },
+        { name: "description", content: c.brief || c.objective || "Campaign workspace" },
+        { property: "og:title", content: `${c.title} — Campaign workspace` },
+        { property: "og:description", content: c.brief || c.objective || "Campaign workspace" },
       ],
     };
   },
   component: CampaignDetail,
 });
 
-function ContentReviewCard({ id }: { id: string }) {
-  const s = submissions.find((x) => x.id === id)!;
-  const creator = creatorById(s.creatorId);
-  const [comment, setComment] = useState("");
-  return (
-    <div className="card-elevated overflow-hidden">
-      <div className="relative aspect-[4/3]">
-        <img src={s.preview} alt="" className="size-full object-cover" />
-        <Badge className="absolute left-3 top-3 rounded-full bg-card/90 text-foreground backdrop-blur">
-          {s.type}
-        </Badge>
-      </div>
-      <div className="p-5">
-        <div className="flex items-center gap-2.5">
-          {creator && (
-            <img src={creator.avatar} alt="" className="size-8 rounded-lg object-cover" />
-          )}
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{creator?.name}</p>
-            <p className="text-xs text-muted-foreground">Submitted {s.submitted}</p>
-          </div>
-          <Badge
-            variant="secondary"
-            className="ml-auto shrink-0 rounded-full text-[11px] font-normal"
-          >
-            {s.status}
-          </Badge>
-        </div>
-        <p className="mt-3 text-sm text-muted-foreground">{s.caption}</p>
-        <Textarea
-          rows={2}
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder="Add a comment for revision requests…"
-          className="mt-3 rounded-xl"
-        />
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            className="rounded-xl"
-            onClick={() => toast.success(`Approved ${creator?.name}'s ${s.type.toLowerCase()}`)}
-          >
-            <Check className="size-4" /> Approve
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="rounded-xl"
-            onClick={() => toast("Change request sent")}
-          >
-            <RefreshCcw className="size-4" /> Request Changes
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="rounded-xl text-destructive hover:text-destructive"
-            onClick={() => toast("Submission rejected")}
-          >
-            <X className="size-4" /> Reject
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function CampaignDetail() {
+  const displayCurrency = useDisplayCurrency();
   const { campaign: initialCampaign } = Route.useLoaderData();
-  const [c, setC] = useState<any>(initialCampaign);
+  const { business } = useAuth();
+  const [c, setC] = useState<CampaignData>(initialCampaign);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const subs = submissions.filter((s) => s.campaignId === c.id);
-  const convos = conversations.filter((cv) => cv.campaign === c.name);
-  const [draft, setDraft] = useState("");
+  const [confirmBidAction, setConfirmBidAction] = useState<{
+    bidId: string;
+    creatorName: string;
+    status: "ACCEPTED" | "REJECTED";
+  } | null>(null);
+
+  const budgetAmount = (c.total_budget_cents || 0) / 100 || c.budget || 0;
+  const startDate = c.created_at ? c.created_at.split("T")[0] : "—";
+  const endDate = c.deadline ? c.deadline.split("T")[0] : "Open";
+  const locationText = c.location_text || c.location || "";
+  const categoryLabel = c.category_name || c.category || "General";
+  const briefText = c.brief || c.objective || "No campaign brief provided yet.";
+  const deliverablesSpec = c.deliverables_spec || c.deliverables_summary || "";
+  const creatorsNeeded = Math.max(1, c.creators_needed || c.creators || 1);
 
   // Edit campaign dialog state
   const [editOpen, setEditOpen] = useState(false);
-  const [editTitle, setEditTitle] = useState(c.name || "");
-  const [editBrief, setEditBrief] = useState(c.brief || "");
-  const [editDeliverables, setEditDeliverables] = useState(c.deliverablesSpec || "");
-  const [editBudget, setEditBudget] = useState(c.budget || 0);
-  const [editCreatorsNeeded, setEditCreatorsNeeded] = useState(c.creatorCount || 1);
-  const [editLocation, setEditLocation] = useState(c.locationText || "Kerala, India");
-  const [editDeadline, setEditDeadline] = useState(c.endDate || "");
-  const [editCoverImage, setEditCoverImage] = useState(c.coverImageUrl || "");
+  const [editTitle, setEditTitle] = useState(c.title || "");
+  const [editBrief, setEditBrief] = useState(briefText);
+  const [editDeliverables, setEditDeliverables] = useState(deliverablesSpec);
+  const [editBudget, setEditBudget] = useState(budgetAmount);
+  const [editCreatorsNeeded, setEditCreatorsNeeded] = useState(creatorsNeeded);
+  const [editLocation, setEditLocation] = useState(locationText);
+  const [editDeadline, setEditDeadline] = useState(c.deadline ? c.deadline.split("T")[0] : "");
+  const [editCoverImage, setEditCoverImage] = useState(c.cover_image_url || "");
   const [uploadingCover, setUploadingCover] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   const openEditDialog = () => {
-    setEditTitle(c.name || "");
-    setEditBrief(c.brief || "");
-    setEditDeliverables(c.deliverablesSpec || "");
-    setEditBudget(c.budget || 0);
-    setEditCreatorsNeeded(c.creatorCount || 1);
-    setEditLocation(c.locationText || "Kerala, India");
-    setEditDeadline(c.endDate || "");
-    setEditCoverImage(c.coverImageUrl || "");
+    setEditTitle(c.title || "");
+    setEditBrief(c.brief || c.objective || "");
+    setEditDeliverables(c.deliverables_spec || c.deliverables_summary || "");
+    setEditBudget((c.total_budget_cents || 0) / 100 || c.budget || 0);
+    setEditCreatorsNeeded(c.creators_needed || 1);
+    setEditLocation(c.location_text || c.location || "");
+    setEditDeadline(c.deadline ? c.deadline.split("T")[0] : "");
+    setEditCoverImage(c.cover_image_url || "");
     setEditOpen(true);
   };
 
@@ -260,17 +158,7 @@ function CampaignDetail() {
         deadline: editDeadline || null,
         cover_image_url: editCoverImage.trim(),
       });
-      setC((prev: any) => ({
-        ...prev,
-        name: updated.title || editTitle.trim(),
-        brief: updated.objective || editBrief.trim(),
-        deliverablesSpec: updated.deliverables_spec || editDeliverables.trim(),
-        budget: (updated.total_budget_cents || 0) / 100,
-        creatorCount: updated.creators_needed || Number(editCreatorsNeeded),
-        locationText: updated.location_text || editLocation.trim(),
-        endDate: updated.deadline ? updated.deadline.split("T")[0] : editDeadline,
-        coverImageUrl: updated.cover_image_url ?? editCoverImage.trim(),
-      }));
+      setC(updated);
       queryClient.invalidateQueries({ queryKey: ["business-campaigns"] });
       void router.invalidate();
       toast.success("Campaign updated successfully!");
@@ -285,7 +173,7 @@ function CampaignDetail() {
   const { data: applications = [], isLoading: loadingApps } = useQuery({
     queryKey: ["campaign-applications", c.id],
     queryFn: () => getBusinessCampaignApplications(c.id),
-    refetchInterval: 5000,
+    refetchInterval: 10000,
   });
 
   const updateBidMutation = useMutation({
@@ -296,7 +184,7 @@ function CampaignDetail() {
       bidId: string;
       status: "SHORTLISTED" | "ACCEPTED" | "REJECTED";
     }) => updateBusinessCampaignApplication(c.id, bidId, status),
-    onSuccess: (data, vars) => {
+    onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ["campaign-applications", c.id] });
       queryClient.invalidateQueries({ queryKey: ["business-campaigns"] });
       queryClient.invalidateQueries({ queryKey: ["business-inquiries"] });
@@ -313,11 +201,34 @@ function CampaignDetail() {
     },
   });
 
+  const acceptedApps = applications.filter((a) => a.status === "ACCEPTED");
+  const shortlistedApps = applications.filter((a) => a.status === "SHORTLISTED");
+  const pendingApps = applications.filter((a) => a.status === "PENDING");
+  const rejectedApps = applications.filter((a) => a.status === "REJECTED");
+
+  const committedBudget = acceptedApps.reduce(
+    (sum, a) => sum + ((a.proposed_fee_cents || 0) / 100 || a.fee || 0),
+    0,
+  );
+  const progressPct =
+    c.status === "COMPLETED"
+      ? 100
+      : Math.min(100, Math.round((acceptedApps.length / creatorsNeeded) * 100));
+
+  const bidBreakdownData = [
+    { status: "Pending", count: pendingApps.length },
+    { status: "Shortlisted", count: shortlistedApps.length },
+    { status: "Accepted", count: acceptedApps.length },
+    { status: "Declined", count: rejectedApps.length },
+  ];
+
+  const brandName = business?.company_name || c.business || "Business Workspace";
+
   return (
     <AppShell>
       <PageHeader
-        title={c.name}
-        subtitle={`${currentBusiness.name} · ${c.category}`}
+        title={c.title}
+        subtitle={`${brandName} · ${categoryLabel}`}
         actions={
           <>
             <Button asChild variant="outline" className="rounded-xl">
@@ -332,8 +243,8 @@ function CampaignDetail() {
 
       {/* Campaign Cover Banner */}
       <div className="mb-6 relative overflow-hidden rounded-2xl border bg-muted h-44 sm:h-56">
-        {c.coverImageUrl ? (
-          <img src={c.coverImageUrl} alt={c.name} className="size-full object-cover" />
+        {c.cover_image_url ? (
+          <img src={c.cover_image_url} alt={c.title} className="size-full object-cover" />
         ) : (
           <div className="grid size-full place-items-center bg-gradient-to-br from-primary/10 via-muted to-secondary/30 text-muted-foreground">
             <div className="text-center">
@@ -342,9 +253,11 @@ function CampaignDetail() {
             </div>
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4">
-          <div className="text-white">
-            <p className="text-xs font-medium opacity-90">{c.locationText || "Kerala, India"}</p>
+        <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4">
+          <div className="min-w-0 text-white">
+            <p className="text-xs font-medium opacity-90">
+              {locationText || "Location not specified"}
+            </p>
           </div>
           <Button
             size="sm"
@@ -359,7 +272,7 @@ function CampaignDetail() {
 
       {/* Edit Campaign Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg max-h-[90dvh] overflow-y-auto">
           <form onSubmit={handleSaveCampaign}>
             <DialogHeader>
               <DialogTitle>Edit Campaign</DialogTitle>
@@ -370,8 +283,11 @@ function CampaignDetail() {
 
             <div className="grid gap-4 py-4">
               <div>
-                <Label className="text-xs font-medium">Campaign Title</Label>
+                <Label htmlFor="edit-camp-title" className="text-xs font-medium">
+                  Campaign Title
+                </Label>
                 <Input
+                  id="edit-camp-title"
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
@@ -380,13 +296,16 @@ function CampaignDetail() {
               </div>
 
               <div>
-                <Label className="text-xs font-medium">Cover Banner Image</Label>
+                <Label htmlFor="edit-camp-cover" className="text-xs font-medium">
+                  Cover Banner Image
+                </Label>
                 <div className="mt-1 flex items-center gap-2">
                   <Input
+                    id="edit-camp-cover"
                     value={editCoverImage}
                     onChange={(e) => setEditCoverImage(e.target.value)}
                     placeholder="https://... or upload image"
-                    className="rounded-xl text-xs flex-1"
+                    className="min-w-0 flex-1 rounded-xl text-xs"
                   />
                   <input
                     ref={coverInputRef}
@@ -414,10 +333,13 @@ function CampaignDetail() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <Label className="text-xs font-medium">Budget (₹)</Label>
+                  <Label htmlFor="edit-camp-budget" className="text-xs font-medium">
+                    Budget ({(c.currency as CurrencyCode) || displayCurrency})
+                  </Label>
                   <Input
+                    id="edit-camp-budget"
                     type="number"
                     min={0}
                     value={editBudget}
@@ -426,8 +348,11 @@ function CampaignDetail() {
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-medium">Creator Slots</Label>
+                  <Label htmlFor="edit-camp-slots" className="text-xs font-medium">
+                    Creator Slots
+                  </Label>
                   <Input
+                    id="edit-camp-slots"
                     type="number"
                     min={1}
                     value={editCreatorsNeeded}
@@ -437,18 +362,25 @@ function CampaignDetail() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <Label className="text-xs font-medium">Location</Label>
+                  <Label htmlFor="edit-camp-location" className="text-xs font-medium">
+                    Location
+                  </Label>
                   <Input
+                    id="edit-camp-location"
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}
+                    placeholder="City, Region or Remote"
                     className="mt-1 rounded-xl"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-medium">Deadline</Label>
+                  <Label htmlFor="edit-camp-deadline" className="text-xs font-medium">
+                    Deadline
+                  </Label>
                   <Input
+                    id="edit-camp-deadline"
                     type="date"
                     value={editDeadline}
                     onChange={(e) => setEditDeadline(e.target.value)}
@@ -458,8 +390,11 @@ function CampaignDetail() {
               </div>
 
               <div>
-                <Label className="text-xs font-medium">Deliverables</Label>
+                <Label htmlFor="edit-camp-deliverables" className="text-xs font-medium">
+                  Deliverables
+                </Label>
                 <Input
+                  id="edit-camp-deliverables"
                   value={editDeliverables}
                   onChange={(e) => setEditDeliverables(e.target.value)}
                   placeholder="e.g. 2 Reels + 3 Stories"
@@ -468,8 +403,11 @@ function CampaignDetail() {
               </div>
 
               <div>
-                <Label className="text-xs font-medium">Creative Brief & Objective</Label>
+                <Label htmlFor="edit-camp-brief" className="text-xs font-medium">
+                  Creative Brief &amp; Objective
+                </Label>
                 <Textarea
+                  id="edit-camp-brief"
                   rows={3}
                   value={editBrief}
                   onChange={(e) => setEditBrief(e.target.value)}
@@ -504,35 +442,38 @@ function CampaignDetail() {
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Budget</p>
-          <p className="mt-1 font-display text-lg font-semibold">{formatMoney(c.budget)}</p>
-          <p className="text-xs text-muted-foreground">{formatMoney(c.spent)} committed</p>
+          <p className="mt-1 font-display text-lg font-semibold">
+            {formatMoney(budgetAmount, (c.currency as CurrencyCode) || displayCurrency)}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {formatMoney(committedBudget, (c.currency as CurrencyCode) || displayCurrency)} committed
+          </p>
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Dates</p>
           <p className="mt-1 inline-flex items-center gap-1.5 text-sm">
-            <CalendarDays className="size-4 text-muted-foreground" /> {c.startDate} → {c.endDate}
+            <CalendarDays className="size-4 text-muted-foreground" /> {startDate} → {endDate}
           </p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Progress</p>
-          <Progress value={c.progress} className="mt-3 h-1.5" />
-          <p className="mt-1 text-xs text-muted-foreground">{c.progress}% complete</p>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Slots Filled</p>
+          <Progress value={progressPct} className="mt-3 h-1.5" />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {acceptedApps.length} / {creatorsNeeded} creators accepted ({progressPct}%)
+          </p>
         </div>
       </div>
 
-      <Tabs defaultValue="overview" className="mt-6">
-        <TabsList className="h-11 overflow-x-auto rounded-xl">
+      <Tabs defaultValue="creators" className="mt-6">
+        <TabsList className="h-11 w-full justify-start overflow-x-auto rounded-xl">
+          <TabsTrigger value="creators" className="rounded-lg">
+            Applications ({applications.length})
+          </TabsTrigger>
           <TabsTrigger value="overview" className="rounded-lg">
             Overview
           </TabsTrigger>
-          <TabsTrigger value="creators" className="rounded-lg">
-            Creators
-          </TabsTrigger>
           <TabsTrigger value="deliverables" className="rounded-lg">
             Deliverables
-          </TabsTrigger>
-          <TabsTrigger value="content" className="rounded-lg">
-            Content approval
           </TabsTrigger>
           <TabsTrigger value="messages" className="rounded-lg">
             Messages
@@ -546,34 +487,26 @@ function CampaignDetail() {
           <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
             <div className="card-elevated p-6">
               <h3 className="font-display text-base font-semibold">Campaign brief</h3>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{c.brief}</p>
-              <h3 className="mt-6 font-display text-base font-semibold">Deliverables summary</h3>
-              <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-                {c.deliverables.length ? (
-                  c.deliverables.map((d: any) => (
-                    <li key={d.id} className="flex items-center justify-between">
-                      <span>
-                        {creatorById(d.creatorId)?.name} · {d.type}
-                      </span>
-                      <span>
-                        {d.submitted}/{d.required} · {d.approval}
-                      </span>
-                    </li>
-                  ))
-                ) : (
-                  <li>No deliverables set up yet.</li>
-                )}
-              </ul>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">
+                {briefText}
+              </p>
+              <h3 className="mt-6 font-display text-base font-semibold">
+                Deliverables specification
+              </h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {deliverablesSpec || "No specific deliverables entered yet."}
+              </p>
             </div>
             <div className="card-elevated p-6">
-              <h3 className="font-display text-base font-semibold">Performance snapshot</h3>
+              <h3 className="font-display text-base font-semibold">Campaign snapshot</h3>
               <dl className="mt-4 space-y-3 text-sm">
                 {[
-                  ["Reach", c.metrics.reach.toLocaleString()],
-                  ["Impressions", c.metrics.impressions.toLocaleString()],
-                  ["Engagements", c.metrics.engagements.toLocaleString()],
-                  ["Link clicks", c.metrics.clicks.toLocaleString()],
-                  ["Cost per engagement", formatMoney(c.metrics.cpe)],
+                  ["Creator slots", String(creatorsNeeded)],
+                  ["Total applications", String(applications.length || c.applications_count || 0)],
+                  ["Shortlisted", String(shortlistedApps.length)],
+                  ["Accepted", String(acceptedApps.length)],
+                  ["Committed budget", formatMoney(committedBudget, (c.currency as CurrencyCode) || displayCurrency)],
+                  ["Escrow status", c.escrow_status || "—"],
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between border-b border-border pb-2">
                     <dt className="text-muted-foreground">{k}</dt>
@@ -589,12 +522,14 @@ function CampaignDetail() {
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h3 className="font-display text-base font-semibold">
-                Creator Proposals & Applications
+                Creator Proposals &amp; Applications
               </h3>
               <p className="text-xs text-muted-foreground">
-                {applications.length > 0
-                  ? `${applications.length} real proposals submitted from Marketplace Opportunities`
-                  : "Review applications submitted by creators from the marketplace."}
+                {loadingApps
+                  ? "Loading creator bids..."
+                  : applications.length > 0
+                    ? `${applications.length} proposals submitted from Marketplace Opportunities`
+                    : "Review applications submitted by creators from the marketplace."}
               </p>
             </div>
           </div>
@@ -608,11 +543,11 @@ function CampaignDetail() {
                       {app.creator_photo || app.avatar ? (
                         <img
                           src={app.creator_photo || app.avatar}
-                          alt=""
-                          className="size-12 rounded-xl object-cover"
+                          alt={app.creator_name || app.name || "Creator"}
+                          className="size-12 shrink-0 rounded-xl object-cover"
                         />
                       ) : (
-                        <div className="size-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-sm">
+                        <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">
                           {(app.creator_name || app.name || "C")[0]}
                         </div>
                       )}
@@ -626,7 +561,7 @@ function CampaignDetail() {
                         </Link>
                         <p className="truncate text-xs text-muted-foreground">
                           @{app.creator_handle || app.handle || "creator"} · Submitted{" "}
-                          {app.date || "recently"}
+                          {app.date || (app.created_at ? app.created_at.split("T")[0] : "recently")}
                         </p>
                       </div>
                       <Badge
@@ -639,7 +574,7 @@ function CampaignDetail() {
                                 ? "destructive"
                                 : "outline"
                         }
-                        className="rounded-full text-xs capitalize"
+                        className="shrink-0 rounded-full text-xs capitalize"
                       >
                         {app.status.toLowerCase()}
                       </Badge>
@@ -657,13 +592,16 @@ function CampaignDetail() {
                     <div className="mt-3 flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">Proposed Budget / Fee:</span>
                       <span className="font-display font-semibold text-sm text-foreground">
-                        {formatMoney((app.proposed_fee_cents || 0) / 100 || app.fee || 0)}
+                        {formatMoney(
+                          (app.proposed_fee_cents || 0) / 100 || app.fee || 0,
+                          (app.currency as CurrencyCode) || displayCurrency,
+                        )}
                       </span>
                     </div>
                   </div>
 
                   {/* Review Action Controls */}
-                  <div className="mt-4 pt-3 border-t border-border flex items-center gap-2 justify-end">
+                  <div className="mt-4 pt-3 border-t border-border flex flex-wrap items-center gap-2 justify-end">
                     {app.status === "ACCEPTED" ? (
                       <Button
                         asChild
@@ -671,95 +609,68 @@ function CampaignDetail() {
                         variant="default"
                         className="rounded-xl text-xs gap-1.5"
                       >
-                        <Link to="/messages">
+                        <Link to="/messages" search={{ creatorId: String(app.creator) }}>
                           <MessageSquare className="size-3.5" /> Open Collaboration Workspace
                         </Link>
                       </Button>
                     ) : (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={updateBidMutation.isPending}
-                          className="rounded-xl text-xs text-muted-foreground hover:text-destructive"
-                          onClick={() =>
-                            updateBidMutation.mutate({ bidId: app.id, status: "REJECTED" })
-                          }
-                        >
-                          <X className="size-3.5 mr-1" /> Decline
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={updateBidMutation.isPending}
-                          className="rounded-xl text-xs"
-                          onClick={() =>
-                            updateBidMutation.mutate({ bidId: app.id, status: "SHORTLISTED" })
-                          }
-                        >
-                          Shortlist
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="default"
-                          disabled={updateBidMutation.isPending}
-                          className="rounded-xl text-xs gap-1"
-                          onClick={() =>
-                            updateBidMutation.mutate({ bidId: app.id, status: "ACCEPTED" })
-                          }
-                        >
-                          <Check className="size-3.5 mr-1" /> Accept Proposal
-                        </Button>
-                      </>
+                      (() => {
+                        const isThisPending =
+                          updateBidMutation.isPending && updateBidMutation.variables?.bidId === app.id;
+                        const creatorLabel = app.creator_name || app.name || "this creator";
+                        return (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={isThisPending}
+                              className="rounded-xl text-xs text-muted-foreground hover:text-destructive"
+                              onClick={() =>
+                                setConfirmBidAction({
+                                  bidId: app.id,
+                                  creatorName: creatorLabel,
+                                  status: "REJECTED",
+                                })
+                              }
+                            >
+                              <X className="size-3.5 mr-1" /> Decline
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={isThisPending}
+                              className="rounded-xl text-xs"
+                              onClick={() =>
+                                updateBidMutation.mutate({ bidId: app.id, status: "SHORTLISTED" })
+                              }
+                            >
+                              Shortlist
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="default"
+                              disabled={isThisPending}
+                              className="rounded-xl text-xs gap-1"
+                              onClick={() =>
+                                setConfirmBidAction({
+                                  bidId: app.id,
+                                  creatorName: creatorLabel,
+                                  status: "ACCEPTED",
+                                })
+                              }
+                            >
+                              <Check className="size-3.5 mr-1" /> Accept Proposal
+                            </Button>
+                          </>
+                        );
+                      })()
                     )}
                   </div>
                 </div>
               ))}
-            </div>
-          ) : c.creators && c.creators.length > 0 ? (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {c.creators.map((cc: any) => {
-                const cr = creatorById(cc.creatorId);
-                if (!cr) return null;
-                return (
-                  <div key={cc.creatorId} className="card-elevated p-5">
-                    <div className="flex items-center gap-3">
-                      <img src={cr.avatar} alt="" className="size-12 rounded-xl object-cover" />
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          to="/creators/$creatorId"
-                          params={{ creatorId: cr.id }}
-                          className="text-sm font-medium hover:text-primary"
-                        >
-                          {cr.name}
-                        </Link>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {formatFollowers(cr.followers)} followers · {cr.location}
-                        </p>
-                      </div>
-                      <CampaignStatusBadge status={cc.status as any} />
-                    </div>
-                    <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-secondary/60 p-3 text-center text-xs">
-                      <div>
-                        <p className="font-display text-sm font-semibold">
-                          {cc.deliverables.length}
-                        </p>
-                        <p className="text-muted-foreground">Deliverables</p>
-                      </div>
-                      <div>
-                        <p className="font-display text-sm font-semibold">
-                          {formatMoney(cc.budget)}
-                        </p>
-                        <p className="text-muted-foreground">Budget</p>
-                      </div>
-                      <div>
-                        <p className="font-display text-sm font-semibold">{cc.payment}</p>
-                        <p className="text-muted-foreground">Payment</p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-border p-10 text-center">
@@ -777,34 +688,39 @@ function CampaignDetail() {
               <thead className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Creator</th>
-                  <th className="px-5 py-3">Content</th>
-                  <th className="px-5 py-3">Submitted</th>
-                  <th className="px-5 py-3">Approval</th>
+                  <th className="px-5 py-3">Deliverables Spec</th>
+                  <th className="px-5 py-3">Committed Fee</th>
+                  <th className="px-5 py-3">Status</th>
                   <th className="px-5 py-3">Deadline</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {c.deliverables.map((d: any) => (
-                  <tr key={d.id}>
-                    <td className="px-5 py-3.5">{creatorById(d.creatorId)?.name}</td>
-                    <td className="px-5 py-3.5">
-                      {d.type} × {d.required}
+                {acceptedApps.map((app) => (
+                  <tr key={app.id}>
+                    <td className="px-5 py-3.5 font-medium">
+                      {app.creator_name || app.name || `@${app.creator_handle}`}
+                    </td>
+                    <td className="px-5 py-3.5 text-muted-foreground">
+                      {deliverablesSpec || "As specified in campaign brief"}
                     </td>
                     <td className="px-5 py-3.5">
-                      {d.submitted}/{d.required}
+                      {formatMoney(
+                        (app.proposed_fee_cents || 0) / 100 || app.fee || 0,
+                        (app.currency as CurrencyCode) || displayCurrency,
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <Badge variant="secondary" className="rounded-full font-normal">
-                        {d.approval}
+                        Accepted
                       </Badge>
                     </td>
-                    <td className="px-5 py-3.5 text-muted-foreground">{d.deadline}</td>
+                    <td className="px-5 py-3.5 text-muted-foreground">{endDate}</td>
                   </tr>
                 ))}
-                {!c.deliverables.length && (
+                {acceptedApps.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-5 py-8 text-center text-muted-foreground">
-                      No deliverables yet.
+                      Accept creator proposals to track campaign deliverables here.
                     </td>
                   </tr>
                 )}
@@ -813,82 +729,64 @@ function CampaignDetail() {
           </div>
         </TabsContent>
 
-        <TabsContent value="content" className="mt-5">
-          {subs.length ? (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {subs.map((s) => (
-                <ContentReviewCard key={s.id} id={s.id} />
-              ))}
-            </div>
-          ) : (
-            <p className="card-elevated p-8 text-center text-sm text-muted-foreground">
-              No content submitted for this campaign yet.
-            </p>
-          )}
-        </TabsContent>
-
         <TabsContent value="messages" className="mt-5">
-          <div className="card-elevated p-5">
-            <div className="space-y-5">
-              {convos.flatMap((cv) =>
-                cv.messages.map((m) => {
-                  const cr = creatorById(cv.creatorId);
-                  return (
-                    <div
-                      key={m.id}
-                      className={
-                        m.from === "business"
-                          ? "ml-auto max-w-[75%] rounded-2xl rounded-br-md bg-primary px-4 py-3 text-sm text-primary-foreground"
-                          : "max-w-[75%] rounded-2xl rounded-bl-md bg-secondary px-4 py-3 text-sm"
-                      }
-                    >
-                      <p className="mb-1 text-[11px] opacity-70">
-                        {m.from === "business" ? currentBusiness.name : cr?.name} · {m.time}
-                      </p>
-                      {m.text}
-                    </div>
-                  );
-                }),
-              )}
-              {!convos.length && (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  No campaign messages yet.
+          <div className="card-elevated p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="font-display text-base font-semibold">
+                  Creator Collaboration Threads
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  All campaign messaging runs in real time through the Inquiries workspace.
                 </p>
-              )}
-            </div>
-            <div className="mt-5 flex items-center gap-2">
-              <Button variant="ghost" size="icon" className="rounded-xl">
-                <Paperclip className="size-4" />
-              </Button>
-              <Input
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Message the campaign creators…"
-                className="h-11 rounded-xl"
-              />
-              <Button
-                className="rounded-xl"
-                onClick={() => {
-                  if (draft) toast.success("Message sent");
-                  setDraft("");
-                }}
-              >
-                <Send className="size-4" />
+              </div>
+              <Button asChild className="rounded-xl">
+                <Link to="/messages">
+                  <MessageSquare className="size-4" /> Open Messages
+                </Link>
               </Button>
             </div>
+
+            {acceptedApps.length > 0 && (
+              <div className="mt-5 divide-y divide-border rounded-xl border border-border">
+                {acceptedApps.map((app) => (
+                  <div
+                    key={app.id}
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{app.creator_name || app.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">@{app.creator_handle}</p>
+                    </div>
+                    <Button asChild size="sm" variant="outline" className="shrink-0 rounded-xl">
+                      <Link to="/messages" search={{ creatorId: String(app.creator) }}>
+                        <MessageSquare className="size-3.5" /> Open thread
+                      </Link>
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </TabsContent>
 
         <TabsContent value="analytics" className="mt-5">
-          <div className="grid gap-5 lg:grid-cols-2">
-            <div className="card-elevated p-5">
-              <h3 className="font-display text-base font-semibold">Weekly reach</h3>
-              <div className="mt-4 h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={c.weekly}>
+          <div className="card-elevated p-5">
+            <h3 className="font-display text-base font-semibold">Applications by Status</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Live distribution of creator bids received for this campaign
+            </p>
+            <div className="mt-4 h-64">
+              {applications.length === 0 ? (
+                <div className="grid h-full place-items-center rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
+                  No applications yet to chart.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
+                  <BarChart data={bidBreakdownData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="week" stroke="var(--muted-foreground)" fontSize={12} />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                    <XAxis dataKey="status" stroke="var(--muted-foreground)" fontSize={12} />
+                    <YAxis allowDecimals={false} stroke="var(--muted-foreground)" fontSize={12} />
                     <Tooltip
                       contentStyle={{
                         borderRadius: 12,
@@ -896,36 +794,10 @@ function CampaignDetail() {
                         background: "var(--card)",
                       }}
                     />
-                    <Bar dataKey="reach" fill="var(--chart-1)" radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="count" fill="var(--chart-1)" radius={[8, 8, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
-            </div>
-            <div className="card-elevated p-5">
-              <h3 className="font-display text-base font-semibold">Weekly engagement</h3>
-              <div className="mt-4 h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={c.weekly}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="week" stroke="var(--muted-foreground)" fontSize={12} />
-                    <YAxis stroke="var(--muted-foreground)" fontSize={12} />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: 12,
-                        border: "1px solid var(--border)",
-                        background: "var(--card)",
-                      }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="engagement"
-                      stroke="var(--chart-2)"
-                      strokeWidth={3}
-                      dot={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              )}
             </div>
           </div>
         </TabsContent>
@@ -938,6 +810,46 @@ function CampaignDetail() {
           </Link>
         </Button>
       </div>
+
+      <AlertDialog
+        open={Boolean(confirmBidAction)}
+        onOpenChange={(o) => !o && setConfirmBidAction(null)}
+      >
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmBidAction?.status === "ACCEPTED"
+                ? `Accept proposal from ${confirmBidAction.creatorName}?`
+                : `Decline proposal from ${confirmBidAction?.creatorName}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmBidAction?.status === "ACCEPTED"
+                ? "This will mark the creator as accepted and initialize a collaboration thread in Messages."
+                : "This creator's bid will be marked as declined."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={
+                confirmBidAction?.status === "REJECTED"
+                  ? "rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : "rounded-xl"
+              }
+              onClick={() => {
+                if (!confirmBidAction) return;
+                updateBidMutation.mutate({
+                  bidId: confirmBidAction.bidId,
+                  status: confirmBidAction.status,
+                });
+                setConfirmBidAction(null);
+              }}
+            >
+              {confirmBidAction?.status === "ACCEPTED" ? "Accept Proposal" : "Decline"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

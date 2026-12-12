@@ -35,6 +35,9 @@ export interface UserSubscriptionResponse {
   status: string;
   start_date?: string;
   current_period_end?: string;
+  cancel_at_period_end?: boolean;
+  inquiries_used?: number;
+  inquiries_limit?: number;
 }
 
 export const billingApi = {
@@ -47,6 +50,13 @@ export const billingApi = {
 
   async getCurrentSubscription(): Promise<UserSubscriptionResponse> {
     const res = await apiClient.get<UserSubscriptionResponse>("/billing/subscription/");
+    return res.data;
+  },
+
+  async cancelSubscription(): Promise<{ detail?: string; status?: string }> {
+    const res = await apiClient.delete<{ detail?: string; status?: string }>(
+      "/billing/subscription/",
+    );
     return res.data;
   },
 

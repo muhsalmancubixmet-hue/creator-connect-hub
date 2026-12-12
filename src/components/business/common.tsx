@@ -43,36 +43,54 @@ export function LoadingSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-const statusTone: Record<CampaignStatus, string> = {
-  Draft: "bg-secondary text-secondary-foreground",
-  Published: "bg-primary/10 text-primary",
-  Applications: "bg-chart-4/15 text-foreground",
-  Shortlisted: "bg-primary/10 text-primary",
-  Invited: "bg-accent-soft text-accent",
-  Accepted: "bg-success/15 text-success",
-  "In Progress": "bg-accent/15 text-accent",
-  "Content Submitted": "bg-warning/25 text-warning-foreground",
-  Approved: "bg-success/15 text-success",
-  Completed: "bg-success/20 text-success",
-  Cancelled: "bg-destructive/10 text-destructive",
+const statusTone: Record<string, { label: string; tone: string }> = {
+  draft: { label: "Draft", tone: "bg-secondary text-secondary-foreground" },
+  published: { label: "Published", tone: "bg-primary/10 text-primary" },
+  open: { label: "Open", tone: "bg-primary/10 text-primary" },
+  active: { label: "Active", tone: "bg-primary/10 text-primary" },
+  applications: { label: "Applications", tone: "bg-chart-4/15 text-foreground" },
+  shortlisted: { label: "Shortlisted", tone: "bg-primary/10 text-primary" },
+  invited: { label: "Invited", tone: "bg-accent-soft text-accent" },
+  accepted: { label: "Accepted", tone: "bg-success/15 text-success" },
+  "in progress": { label: "In Progress", tone: "bg-accent/15 text-accent" },
+  "content submitted": { label: "Content Submitted", tone: "bg-warning/25 text-warning-foreground" },
+  approved: { label: "Approved", tone: "bg-success/15 text-success" },
+  completed: { label: "Completed", tone: "bg-success/20 text-success" },
+  paused: { label: "Paused", tone: "bg-warning/25 text-warning-foreground" },
+  closed: { label: "Closed", tone: "bg-secondary text-secondary-foreground" },
+  cancelled: { label: "Cancelled", tone: "bg-destructive/10 text-destructive" },
+  canceled: { label: "Cancelled", tone: "bg-destructive/10 text-destructive" },
 };
+
+function normalizeStatus(raw: string): { label: string; tone: string } {
+  const key = String(raw || "")
+    .trim()
+    .replace(/[_-]+/g, " ")
+    .toLowerCase();
+  if (statusTone[key]) return statusTone[key];
+  const label = key
+    ? key.replace(/\b\w/g, (ch) => ch.toUpperCase())
+    : "Unknown";
+  return { label, tone: "bg-secondary text-secondary-foreground" };
+}
 
 export function CampaignStatusBadge({
   status,
   className,
 }: {
-  status: CampaignStatus;
+  status: CampaignStatus | string;
   className?: string;
 }) {
+  const { label, tone } = normalizeStatus(status);
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold",
-        statusTone[status],
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold",
+        tone,
         className,
       )}
     >
-      {status}
+      {label}
     </span>
   );
 }
@@ -92,12 +110,12 @@ export function StatCard({
 }) {
   return (
     <div className="card-elevated hover-lift p-5">
-      <div className="flex items-start justify-between">
-        <p className="text-sm text-muted-foreground">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-sm text-muted-foreground">{label}</p>
         {icon && (
           <span
             className={cn(
-              "grid size-9 place-items-center rounded-xl",
+              "grid size-9 shrink-0 place-items-center rounded-xl",
               tone === "primary" && "bg-primary/10 text-primary",
               tone === "accent" && "bg-accent-soft text-accent",
               tone === "warning" && "bg-warning/25 text-warning-foreground",
@@ -107,19 +125,29 @@ export function StatCard({
           </span>
         )}
       </div>
-      <p className="mt-3 font-display text-3xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-3 font-display text-2xl font-semibold tracking-tight break-words sm:text-3xl">
+        {value}
+      </p>
       {change && <p className="mt-1 text-xs text-muted-foreground">{change}</p>}
     </div>
   );
 }
 
 export function MatchBar({ value }: { value: number }) {
+  const clamped = Math.max(0, Math.min(100, Math.round(value)));
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-        <div className="h-full rounded-full gradient-primary" style={{ width: `${value}%` }} />
+      <div
+        role="progressbar"
+        aria-label="Match score"
+        aria-valuenow={clamped}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+      >
+        <div className="h-full rounded-full gradient-primary" style={{ width: `${clamped}%` }} />
       </div>
-      <span className="shrink-0 font-display text-xs font-semibold">{value}% Match</span>
+      <span className="shrink-0 font-display text-xs font-semibold">{clamped}% Match</span>
     </div>
   );
 }
